@@ -40,7 +40,7 @@
 	}
 </script>
 
-<svelte:window onkeydown={(e) => e.key === "Escape" && dismiss()} />
+<svelte:window onkeydown={(e) => e.key === "Escape" && !e.defaultPrevented && dismiss()} />
 
 <div
 	class="abt-dialog-backdrop"

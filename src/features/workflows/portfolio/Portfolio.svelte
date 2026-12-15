@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { reloadOnOutsideChange } from "@features/core/overlay-page";
 	import { loadDatePrefs } from "@lib/format/date-format.svelte";
 	import { createLogger } from "@lib/logger";
 	import { Plus, RefreshCw } from "@lucide/svelte";
@@ -12,6 +13,7 @@
 	import ImportDialog from "./components/ImportDialog.svelte";
 	import NameDialog from "./components/NameDialog.svelte";
 	import Overview from "./components/Overview.svelte";
+	import PeopleFilter from "./components/PeopleFilter.svelte";
 	import Setup from "./components/Setup.svelte";
 	import TransactionDialog from "./components/TransactionDialog.svelte";
 	import Transactions from "./components/Transactions.svelte";
@@ -60,19 +62,7 @@
 		reset();
 		void loadDatePrefs();
 		void load();
-		// Actual has no event for another device's changes, or for Ctrl+Z reverting ours.
-		const onFocus = () => void load();
-		const onKey = (e: KeyboardEvent) => {
-			if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
-				setTimeout(() => void load(), 300);
-			}
-		};
-		window.addEventListener("focus", onFocus);
-		document.addEventListener("keydown", onKey, true);
-		return () => {
-			window.removeEventListener("focus", onFocus);
-			document.removeEventListener("keydown", onKey, true);
-		};
+		return reloadOnOutsideChange(() => void load());
 	});
 
 	let updating = $state(false);
@@ -145,23 +135,7 @@
 			{/each}
 		</div>
 		<div class="actions">
-			{#if data.owners.length}
-				<select class="abt-input" aria-label="Owners shown" bind:value={portfolio.view}>
-					<option value="all">Everyone</option>
-					{#if data.profiles.length}
-						<optgroup label="Profiles">
-							{#each data.profiles as profile (profile.id)}
-								<option value="profile:{profile.id}">{profile.name}</option>
-							{/each}
-						</optgroup>
-					{/if}
-					<optgroup label="Owners">
-						{#each data.owners as owner (owner.id)}
-							<option value="owner:{owner.id}">{owner.name}</option>
-						{/each}
-					</optgroup>
-				</select>
-			{/if}
+			<PeopleFilter label="Owners shown" />
 			{#if data.assets.length}
 				<button type="button" class="abt-btn" disabled={updating} onclick={refreshPrices}>
 					<RefreshCw size={14} />{updating ? "Updating…" : "Update prices"}
@@ -217,14 +191,11 @@
 				<Setup
 					onEdit={(of, item) => (dialog = { kind: "name", of, item })}
 					onImport={(plan) => (dialog = { kind: "import", plan })}
-					onDelete={(of, item) =>
+					onDelete={(of, item, message) =>
 						(dialog = {
 							kind: "confirm",
 							title: `Delete ${item.name}?`,
-							message:
-								of === "owner"
-									? "They have no accounts or transactions, and leave any profile they're in."
-									: "Its owners and their investments stay.",
+							message,
 							run: () => remove(of, item.id),
 						})}
 				/>

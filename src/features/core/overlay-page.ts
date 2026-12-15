@@ -225,6 +225,48 @@ function closeOnArrival(from: string): void {
 	leaving = finish;
 }
 
+// Undoing takes Actual to the page it thinks the change was made on, closing this one or
+// dropping its address.
+const UNDO_SETTLES = 500;
+
+const isUndo = (e: KeyboardEvent) =>
+	(e.metaKey || e.ctrlKey) && !!e.key && e.key.toLowerCase() === "z";
+
+/** Keeps an ABT page open through a Ctrl+Z pressed on it. Returns a cleanup. */
+export function stayThroughUndo(page: Page, open: () => void): () => void {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const onKey = (e: KeyboardEvent) => {
+		if (!isUndo(e) || !matchesPage(page)) {
+			return;
+		}
+		clearTimeout(timer);
+		timer = setTimeout(open, UNDO_SETTLES);
+	};
+	document.addEventListener("keydown", onKey, true);
+	return () => {
+		clearTimeout(timer);
+		document.removeEventListener("keydown", onKey, true);
+	};
+}
+
+/**
+ * Reloads a page's records when they may have changed elsewhere: Actual has no event for another
+ * device's changes, or for Ctrl+Z reverting ours. Returns a cleanup.
+ */
+export function reloadOnOutsideChange(load: () => void): () => void {
+	const onKey = (e: KeyboardEvent) => {
+		if (isUndo(e)) {
+			setTimeout(load, 300);
+		}
+	};
+	window.addEventListener("focus", load);
+	document.addEventListener("keydown", onKey, true);
+	return () => {
+		window.removeEventListener("focus", load);
+		document.removeEventListener("keydown", onKey, true);
+	};
+}
+
 /** Any of Actual's own links leaves the page; its route changes aren't visible to content scripts. */
 function attachCloseListeners(): void {
 	for (const link of document.querySelectorAll(`a[href^="/"]:not([${CLOSE_ATTR}])`)) {

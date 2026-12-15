@@ -2,6 +2,7 @@
 	import { sidebarClosedAccounts } from "@features/appearance/sidebar-closed-accounts";
 	import { isOverlayOpen, leaveOverlay } from "@features/core/overlay-page";
 	import { graphView, openGraphView } from "@features/workflows/graph-view";
+	import { openInsurance, insurancePage } from "@features/workflows/insurance";
 	import { openPortfolio, portfolioPage } from "@features/workflows/portfolio";
 	import { openCalendar, spendingCalendar } from "@features/workflows/spending-calendar";
 	import type { AccountIconData } from "@lib/account-icons";
@@ -20,6 +21,7 @@
 		PanelLeftOpen,
 		Plus,
 		Search,
+		Shield,
 	} from "@lucide/svelte";
 	import { portal } from "../actions/portal";
 	import { scrollFade } from "../actions/scroll-fade";
@@ -65,6 +67,7 @@
 	const calendarFeatureEnabled = $derived(calendarFeature.current);
 	const graphFeatureEnabled = $derived(graphFeature.current);
 	const portfolioFeature = storedValue<boolean>(() => portfolioPage.context);
+	const insuranceFeature = storedValue<boolean>(() => insurancePage.context);
 
 	function openTweaks() {
 		leaveOverlay(tweaksItem.path);
@@ -395,6 +398,18 @@
 			use:tooltip={"Portfolio"}
 		>
 			<TrendingUp strokeWidth={1.5} />
+		</button>
+	{/if}
+	{#if insuranceFeature.current}
+		<button
+			type="button"
+			class="rail-icon"
+			class:active={isActive(Page.Insurance)}
+			onclick={openInsurance}
+			aria-label="Insurance"
+			use:tooltip={"Insurance"}
+		>
+			<Shield strokeWidth={1.5} />
 		</button>
 	{/if}
 	{#if showAccounts}

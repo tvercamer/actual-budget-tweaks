@@ -23,6 +23,7 @@
 	import { compactAge } from "@features/workflows/reconcile/relative-time";
 	import { openInsights, templatePlan } from "@features/workflows/template-plan";
 	import { graphView, openGraphView } from "@features/workflows/graph-view";
+	import { openInsurance, insurancePage } from "@features/workflows/insurance";
 	import { openPortfolio, portfolioPage } from "@features/workflows/portfolio";
 	import { themes } from "@lib/design";
 	import { dispatch, navigate, notify, query as queryTable, send } from "@lib/actual/actual-api";
@@ -48,6 +49,7 @@
 		LayoutGrid,
 		ListChecks,
 		Network,
+		Shield,
 		TrendingUp,
 		Paintbrush,
 		Palette,
@@ -361,6 +363,9 @@
 				: []),
 			...(enabled[portfolioPage.context.key]
 				? [{ label: "Portfolio", icon: TrendingUp, run: openPortfolio }]
+				: []),
+			...(enabled[insurancePage.context.key]
+				? [{ label: "Insurance", icon: Shield, run: openInsurance }]
 				: []),
 			{ label: "Tweaks", icon: Wrench, run: () => navigate(TWEAKS_PATH) },
 		];

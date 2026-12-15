@@ -1,33 +1,17 @@
-import { addNativeNavLink, followOverlayPage, openOverlayPage } from "@features/core/overlay-page";
+import {
+	addNativeNavLink,
+	followOverlayPage,
+	openOverlayPage,
+	stayThroughUndo,
+} from "@features/core/overlay-page";
 import { NAV_BORDER_CSS } from "@features/layout/borders";
 import { defineSetting } from "@features/types";
 import { icon } from "@lib/icons";
-import { Page, matchesPage } from "@lib/actual/pages";
+import { Page } from "@lib/actual/pages";
 import Portfolio from "./Portfolio.svelte";
 
 export function openPortfolio(): void {
 	openOverlayPage(Page.Portfolio, Portfolio);
-}
-
-// Undoing takes Actual to the page it thinks the change was made on, closing this one or
-// dropping its address.
-const UNDO_SETTLES = 500;
-
-/** Keeps the page open through a Ctrl+Z pressed on it. Returns a cleanup. */
-function stayThroughUndo(): () => void {
-	let timer: ReturnType<typeof setTimeout> | undefined;
-	const onKey = (e: KeyboardEvent) => {
-		if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z" || !matchesPage(Page.Portfolio)) {
-			return;
-		}
-		clearTimeout(timer);
-		timer = setTimeout(openPortfolio, UNDO_SETTLES);
-	};
-	document.addEventListener("keydown", onKey, true);
-	return () => {
-		clearTimeout(timer);
-		document.removeEventListener("keydown", onKey, true);
-	};
 }
 
 /** Experimental: a page for investments, worked out from the purchases and sales you record. */
@@ -53,7 +37,7 @@ export const portfolioPage = defineSetting({
 			page: Page.Portfolio,
 			open: openPortfolio,
 		});
-		const stopUndo = stayThroughUndo();
+		const stopUndo = stayThroughUndo(Page.Portfolio, openPortfolio);
 		return () => {
 			stopUndo();
 			removeLink();

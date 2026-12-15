@@ -260,7 +260,8 @@
 	}
 	.menu {
 		position: fixed;
-		z-index: 10000;
+		/* Above a dialog, which can hold one. */
+		z-index: 100000;
 		display: flex;
 		flex-direction: column;
 		width: 280px;

@@ -537,6 +537,7 @@ test("ABT on every page", async ({ page }) => {
 			for (const [key, label] of [
 				["graph-view", "Graph"],
 				["portfolio", "Portfolio"],
+				["insurance", "Insurance"],
 				["spending-calendar-enabled", "Calendar"],
 			]) {
 				const row = page.locator(`.settings-page [data-testid="${key}"]`);

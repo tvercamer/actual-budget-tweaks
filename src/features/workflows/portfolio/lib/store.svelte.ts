@@ -1,5 +1,6 @@
 import { calculate, query, send } from "@lib/actual/actual-api";
 import { getCurrencyCode, loadCurrency } from "@lib/format/currency";
+import { readInsurance } from "@features/workflows/insurance/lib/records";
 import { createLogger } from "@lib/logger";
 import { UNASSIGNED, replay } from "./calculations";
 import { exchangeRate, latestPrice } from "./market";
@@ -39,6 +40,8 @@ export type Tab = "overview" | "assets" | "accounts" | "transactions" | "setup";
 export const portfolio = $state({
 	data: EMPTY as PortfolioData,
 	actualAccounts: [] as ActualAccount[],
+	/** Who manages an insurance, so stays in the list of owners. */
+	managerIds: new Set<string>(),
 	status: "loading" as "loading" | "ready" | "failed",
 	/** "all", "owner:<id>" or "profile:<id>". */
 	view: "all",
@@ -133,6 +136,7 @@ export async function load(): Promise<void> {
 			prefs = await send<Record<string, string | null | undefined>>("preferences/get");
 		} while (started !== writes);
 		portfolio.data = withActualNames(readPortfolio(prefs));
+		portfolio.managerIds = new Set(readInsurance(prefs).policies.flatMap((p) => p.managerIds));
 		portfolio.status = "ready";
 	} catch (err) {
 		log.error("failed to load", err);
@@ -148,6 +152,7 @@ export async function load(): Promise<void> {
 export function reset(): void {
 	portfolio.data = EMPTY;
 	portfolio.actualAccounts = [];
+	portfolio.managerIds = new Set();
 	portfolio.status = "loading";
 }
 

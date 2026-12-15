@@ -1,13 +1,14 @@
 <script lang="ts">
 	import { isOverlayOpen, leaveOverlay } from "@features/core/overlay-page";
 	import { graphView, openGraphView } from "@features/workflows/graph-view";
+	import { openInsurance, insurancePage } from "@features/workflows/insurance";
 	import { openPortfolio, portfolioPage } from "@features/workflows/portfolio";
 	import { openCalendar, spendingCalendar } from "@features/workflows/spending-calendar";
 	import { navigate } from "@lib/actual/actual-api";
 	import { Page, matchesPage, pagePath } from "@lib/actual/pages";
 	import { getValue, setValue } from "@lib/store";
 	import { storedValue } from "@lib/stored.svelte";
-	import { CalendarDays, ChevronDown, Network, TrendingUp } from "@lucide/svelte";
+	import { CalendarDays, ChevronDown, Network, Shield, TrendingUp } from "@lucide/svelte";
 	import { mainItems, trackSidebarMenu } from "../lib/menu.svelte";
 	import { isTweaksOpen, settingsItem, settingsMenu, tweaksItem } from "../lib/nav";
 	import { route, trackRoute } from "../lib/route.svelte";
@@ -17,6 +18,7 @@
 	const calendarFeatureEnabled = $derived(calendarFeature.current);
 	const graphFeatureEnabled = $derived(graphFeature.current);
 	const portfolioFeature = storedValue<boolean>(() => portfolioPage.context);
+	const insuranceFeature = storedValue<boolean>(() => insurancePage.context);
 
 	// The spending calendar isn't a real Actual route — it's a DOM overlay this
 	// extension itself manages (see spending-calendar/index.ts) — so opening it
@@ -113,6 +115,18 @@
 		>
 			<span class="nav-icon"><TrendingUp strokeWidth={1.5} /></span>
 			<span class="nav-label">Portfolio</span>
+		</button>
+	{/if}
+
+	{#if insuranceFeature.current}
+		<button
+			type="button"
+			class="nav-link"
+			class:active={isActive(Page.Insurance)}
+			onclick={openInsurance}
+		>
+			<span class="nav-icon"><Shield strokeWidth={1.5} /></span>
+			<span class="nav-label">Insurance</span>
 		</button>
 	{/if}
 

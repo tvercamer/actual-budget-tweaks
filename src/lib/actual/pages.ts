@@ -16,6 +16,7 @@ export enum Page {
 	Calendar = "calendar",
 	Graph = "graph",
 	Portfolio = "portfolio",
+	Insurance = "insurance",
 }
 
 /**
@@ -35,7 +36,7 @@ export function clearOverlayPage(): void {
 
 /** An overlay's address: the page under it plus this hash, so a reload brings it back. */
 export const overlayHash = (page: Page) => `#${page}`;
-const OVERLAY_PAGES: readonly Page[] = [Page.Calendar, Page.Graph, Page.Portfolio];
+const OVERLAY_PAGES: readonly Page[] = [Page.Calendar, Page.Graph, Page.Portfolio, Page.Insurance];
 
 /** The overlay the address names; on a reload it counts before it has mounted, so the page under it stays untouched. */
 export function addressedOverlay(): Page | undefined {
