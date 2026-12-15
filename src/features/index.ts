@@ -66,6 +66,7 @@ import { syncRecap } from "./workflows/sync-recap";
 import { graphView } from "./workflows/graph-view";
 import { insurancePage } from "./workflows/insurance";
 import { portfolioPage } from "./workflows/portfolio";
+import { ownersSetting } from "./workflows/portfolio/owners";
 import { templatePlan } from "./workflows/template-plan";
 import { transactionInspector } from "./workflows/transaction-inspector";
 
@@ -114,6 +115,10 @@ export const scriptSections: SettingsSection[] = [
 				],
 			},
 		],
+	},
+	{
+		title: "Owners",
+		groups: [{ label: null, items: [ownersSetting] }],
 	},
 	{
 		title: "Style",

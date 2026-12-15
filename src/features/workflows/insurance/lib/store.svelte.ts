@@ -24,8 +24,6 @@ const log = createLogger("insurance");
 
 const EMPTY: InsuranceData = { policies: [], contacts: [], todos: [] };
 
-export type Tab = "overview" | "setup";
-
 const OPEN_KEY = "insurance-open";
 
 export interface BudgetCategory {
@@ -44,7 +42,6 @@ export const insurance = $state({
 	/** Spent in each linked category this calendar year, in whole units. */
 	spent: {} as Record<string, number>,
 	status: "loading" as "loading" | "ready" | "failed",
-	tab: "overview" as Tab,
 	/** The policies whose cards are unfolded, kept in this browser. */
 	open: lastShown<string[]>(OPEN_KEY, []),
 });

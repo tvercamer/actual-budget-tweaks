@@ -35,7 +35,7 @@ export interface ActualAccount {
 	balance: number;
 }
 
-export type Tab = "overview" | "assets" | "accounts" | "transactions" | "setup";
+export type Tab = "overview" | "assets" | "accounts" | "transactions";
 
 export const portfolio = $state({
 	data: EMPTY as PortfolioData,

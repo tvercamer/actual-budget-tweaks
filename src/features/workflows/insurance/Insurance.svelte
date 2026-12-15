@@ -1,53 +1,35 @@
 <script lang="ts">
 	import { reloadOnOutsideChange } from "@features/core/overlay-page";
 	import ConfirmDialog from "@features/workflows/portfolio/components/ConfirmDialog.svelte";
-	import NameDialog from "@features/workflows/portfolio/components/NameDialog.svelte";
 	import PeopleFilter from "@features/workflows/portfolio/components/PeopleFilter.svelte";
-	import {
-		portfolio,
-		remove as removePerson,
-	} from "@features/workflows/portfolio/lib/store.svelte";
-	import type { Owner, Profile } from "@features/workflows/portfolio/lib/types";
+	import { portfolio } from "@features/workflows/portfolio/lib/store.svelte";
 	import { loadDatePrefs } from "@lib/format/date-format.svelte";
 	import { isoDate } from "@lib/format/months";
 	import { Plus } from "@lucide/svelte";
 	import { onMount, tick } from "svelte";
 	import ContactDialog from "./components/ContactDialog.svelte";
 	import Contacts from "./components/Contacts.svelte";
+	import ImportExport from "./components/ImportExport.svelte";
 	import ImportDialog from "./components/ImportDialog.svelte";
 	import PolicyCard from "./components/PolicyCard.svelte";
 	import PolicyDialog from "./components/PolicyDialog.svelte";
-	import Setup from "./components/Setup.svelte";
 	import Summary from "./components/Summary.svelte";
 	import TodoDialog from "./components/TodoDialog.svelte";
 	import Todos from "./components/Todos.svelte";
 	import type { ImportPlan } from "./lib/records";
 	import { isDue } from "./lib/reminders";
-	import {
-		insurance,
-		load,
-		policiesInView,
-		remove,
-		reset,
-		setOpen,
-		type Tab,
-	} from "./lib/store.svelte";
+	import { insurance, load, policiesInView, remove, reset, setOpen } from "./lib/store.svelte";
 	import type { Contact, Policy, Todo } from "./lib/types";
-
-	const TABS: { value: Tab; label: string }[] = [
-		{ value: "overview", label: "Overview" },
-		{ value: "setup", label: "People & setup" },
-	];
 
 	type Dialog =
 		| { kind: "policy"; policy?: Policy }
 		| { kind: "contact"; contact?: Contact }
 		| { kind: "todo"; todo?: Todo }
-		| { kind: "name"; of: "owner" | "profile"; item?: Owner | Profile }
 		| { kind: "import"; plan: ImportPlan }
 		| { kind: "confirm"; title: string; message: string; run: () => Promise<void> };
 	let dialog = $state.raw<Dialog | null>(null);
 	const close = () => (dialog = null);
+	let importProblem = $state("");
 
 	const data = $derived(insurance.data);
 	const shown = $derived(policiesInView());
@@ -85,17 +67,12 @@
 <div class="ins">
 	<header class="abt-controls-quiet">
 		<h2>Insurance</h2>
-		<div class="abt-seg" role="group" aria-label="Insurance pages">
-			{#each TABS as item (item.value)}
-				<button
-					type="button"
-					aria-pressed={insurance.tab === item.value}
-					onclick={() => (insurance.tab = item.value)}>{item.label}</button
-				>
-			{/each}
-		</div>
 		<div class="actions">
 			<PeopleFilter label="Managed by" />
+			<ImportExport
+				onProblem={(message) => (importProblem = message)}
+				onImport={(plan) => (dialog = { kind: "import", plan })}
+			/>
 			<button
 				type="button"
 				class="abt-btn abt-tone-accent"
@@ -107,6 +84,9 @@
 
 	<div class="body" bind:this={body}>
 		<div class="content">
+			{#if importProblem}
+				<p class="problem" role="alert">{importProblem}</p>
+			{/if}
 			{#if insurance.status === "loading"}
 				<span class="abt-skeleton" style:height="84px" aria-label="Loading insurances"></span>
 				<span class="abt-skeleton" style:height="240px"></span>
@@ -115,18 +95,6 @@
 				<div>
 					<button type="button" class="abt-btn" onclick={() => void load()}>Try again</button>
 				</div>
-			{:else if insurance.tab === "setup"}
-				<Setup
-					onImport={(plan) => (dialog = { kind: "import", plan })}
-					onEdit={(of, item) => (dialog = { kind: "name", of, item })}
-					onDelete={(of, item, message) =>
-						(dialog = {
-							kind: "confirm",
-							title: `Delete ${item.name}?`,
-							message,
-							run: () => removePerson(of, item.id),
-						})}
-				/>
 			{:else if !started}
 				<section class="abt-card start">
 					<h3>Keep your insurances in one place</h3>
@@ -138,9 +106,6 @@
 					<div class="abt-cluster">
 						<button type="button" class="abt-btn" onclick={() => (dialog = { kind: "policy" })}
 							>Add an insurance</button
-						>
-						<button type="button" class="abt-btn" onclick={() => (insurance.tab = "setup")}
-							>Import a file</button
 						>
 					</div>
 				</section>
@@ -222,8 +187,6 @@
 	<ContactDialog contact={dialog.contact} onClose={close} />
 {:else if dialog?.kind === "todo"}
 	<TodoDialog todo={dialog.todo} onClose={close} />
-{:else if dialog?.kind === "name"}
-	<NameDialog kind={dialog.of} item={dialog.item} onClose={close} />
 {:else if dialog?.kind === "import"}
 	<ImportDialog plan={dialog.plan} onClose={close} />
 {:else if dialog?.kind === "confirm"}

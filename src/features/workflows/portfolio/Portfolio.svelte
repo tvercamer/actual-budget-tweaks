@@ -10,11 +10,11 @@
 	import AssetDialog from "./components/AssetDialog.svelte";
 	import Assets from "./components/Assets.svelte";
 	import ConfirmDialog from "./components/ConfirmDialog.svelte";
+	import CurrencyPicker from "./components/CurrencyPicker.svelte";
 	import ImportDialog from "./components/ImportDialog.svelte";
-	import NameDialog from "./components/NameDialog.svelte";
+	import ImportExport from "./components/ImportExport.svelte";
 	import Overview from "./components/Overview.svelte";
 	import PeopleFilter from "./components/PeopleFilter.svelte";
-	import Setup from "./components/Setup.svelte";
 	import TransactionDialog from "./components/TransactionDialog.svelte";
 	import Transactions from "./components/Transactions.svelte";
 	import { breaksSales } from "./lib/calculations";
@@ -29,7 +29,7 @@
 		updatePrices,
 		type Tab,
 	} from "./lib/store.svelte";
-	import type { Asset, Owner, PortfolioAccount, Profile, Transaction } from "./lib/types";
+	import type { Asset, PortfolioAccount, Transaction } from "./lib/types";
 
 	const log = createLogger("portfolio");
 
@@ -38,7 +38,6 @@
 		{ value: "assets", label: "Assets" },
 		{ value: "accounts", label: "Accounts" },
 		{ value: "transactions", label: "Transactions" },
-		{ value: "setup", label: "Owners & setup" },
 	];
 	const tab = $derived(portfolio.tab);
 
@@ -46,11 +45,11 @@
 		| { kind: "asset"; asset?: Asset }
 		| { kind: "account"; account?: PortfolioAccount }
 		| { kind: "tx"; transaction?: Transaction; copy?: boolean; assetId?: string }
-		| { kind: "name"; of: "owner" | "profile"; item?: Owner | Profile }
 		| { kind: "import"; plan: ImportPlan }
 		| { kind: "confirm"; title: string; message: string; run: () => Promise<void> };
 	let dialog = $state.raw<Dialog | null>(null);
 	const close = () => (dialog = null);
+	let importProblem = $state("");
 
 	const data = $derived(portfolio.data);
 	const asset = $derived(data.assets.find((a) => a.id === portfolio.assetId));
@@ -136,6 +135,10 @@
 		</div>
 		<div class="actions">
 			<PeopleFilter label="Owners shown" />
+			<ImportExport
+				onProblem={(message) => (importProblem = message)}
+				onImport={(plan) => (dialog = { kind: "import", plan })}
+			/>
 			{#if data.assets.length}
 				<button type="button" class="abt-btn" disabled={updating} onclick={refreshPrices}>
 					<RefreshCw size={14} />{updating ? "Updating…" : "Update prices"}
@@ -169,6 +172,9 @@
 
 	<div class="body">
 		<div class="content">
+			{#if importProblem}
+				<p class="problem" role="alert">{importProblem}</p>
+			{/if}
 			{#if priceNotice}
 				<p role="status">{priceNotice}</p>
 			{/if}
@@ -187,18 +193,6 @@
 				<div>
 					<button type="button" class="abt-btn" onclick={() => void load()}>Try again</button>
 				</div>
-			{:else if tab === "setup"}
-				<Setup
-					onEdit={(of, item) => (dialog = { kind: "name", of, item })}
-					onImport={(plan) => (dialog = { kind: "import", plan })}
-					onDelete={(of, item, message) =>
-						(dialog = {
-							kind: "confirm",
-							title: `Delete ${item.name}?`,
-							message,
-							run: () => remove(of, item.id),
-						})}
-				/>
 			{:else if asset}
 				<AssetDetail
 					{asset}
@@ -255,6 +249,9 @@
 							<span>Each purchase and sale.</span>
 						</li>
 					</ol>
+					{#if !data.assets.length && !data.transactions.length}
+						<CurrencyPicker />
+					{/if}
 				</section>
 			{/if}
 		</div>
@@ -272,8 +269,6 @@
 		assetId={dialog.assetId}
 		onClose={close}
 	/>
-{:else if dialog?.kind === "name"}
-	<NameDialog kind={dialog.of} item={dialog.item} onClose={close} />
 {:else if dialog?.kind === "import"}
 	<ImportDialog plan={dialog.plan} onClose={close} />
 {:else if dialog?.kind === "confirm"}

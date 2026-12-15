@@ -10,7 +10,6 @@ import { icon } from "@lib/icons";
 import { Page } from "@lib/actual/pages";
 import Insurance from "./Insurance.svelte";
 import { followReminders } from "./lib/remind";
-import { insurance } from "./lib/store.svelte";
 
 export function openInsurance(): void {
 	openOverlayPage(Page.Insurance, Insurance);
@@ -25,7 +24,7 @@ export const insurancePage = defineSetting({
 	icon: "shield",
 	experimental: true,
 	writes:
-		"Saves the insurance page's own records in the budget when you add, edit, reorder, import or delete them. The people on it are Portfolio's owners. Your categories and transactions in Actual are never changed.",
+		"Saves the insurance page's own records in the budget when you add, edit, reorder, import or delete them. The people on it are the owners in ABT's settings. Your categories and transactions in Actual are never changed.",
 	context: {
 		key: "insurance",
 		defaultValue: false,
@@ -41,10 +40,7 @@ export const insurancePage = defineSetting({
 			open: openInsurance,
 		});
 		const stopUndo = stayThroughUndo(Page.Insurance, openInsurance);
-		const stopReminders = followReminders(() => {
-			insurance.tab = "overview";
-			openInsurance();
-		});
+		const stopReminders = followReminders(openInsurance);
 		return () => {
 			stopReminders();
 			stopUndo();
