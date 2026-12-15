@@ -3,11 +3,15 @@
 	import ConfirmDialog from "@features/workflows/portfolio/components/ConfirmDialog.svelte";
 	import NameDialog from "@features/workflows/portfolio/components/NameDialog.svelte";
 	import PeopleFilter from "@features/workflows/portfolio/components/PeopleFilter.svelte";
-	import { remove as removePerson } from "@features/workflows/portfolio/lib/store.svelte";
+	import {
+		portfolio,
+		remove as removePerson,
+	} from "@features/workflows/portfolio/lib/store.svelte";
 	import type { Owner, Profile } from "@features/workflows/portfolio/lib/types";
 	import { loadDatePrefs } from "@lib/format/date-format.svelte";
+	import { isoDate } from "@lib/format/months";
 	import { Plus } from "@lucide/svelte";
-	import { onMount } from "svelte";
+	import { onMount, tick } from "svelte";
 	import ContactDialog from "./components/ContactDialog.svelte";
 	import Contacts from "./components/Contacts.svelte";
 	import ImportDialog from "./components/ImportDialog.svelte";
@@ -18,7 +22,16 @@
 	import TodoDialog from "./components/TodoDialog.svelte";
 	import Todos from "./components/Todos.svelte";
 	import type { ImportPlan } from "./lib/records";
-	import { insurance, load, policiesInView, remove, reset, type Tab } from "./lib/store.svelte";
+	import { isDue } from "./lib/reminders";
+	import {
+		insurance,
+		load,
+		policiesInView,
+		remove,
+		reset,
+		setOpen,
+		type Tab,
+	} from "./lib/store.svelte";
 	import type { Contact, Policy, Todo } from "./lib/types";
 
 	const TABS: { value: Tab; label: string }[] = [
@@ -38,6 +51,8 @@
 
 	const data = $derived(insurance.data);
 	const shown = $derived(policiesInView());
+	const due = $derived(data.todos.filter((todo) => isDue(todo, isoDate())));
+	const allOpen = $derived(shown.every((policy) => insurance.open.includes(policy.id)));
 	const started = $derived(
 		data.policies.length > 0 || data.contacts.length > 0 || data.todos.length > 0,
 	);
@@ -50,10 +65,20 @@
 	});
 
 	let body: HTMLDivElement;
-	function goTo(id: string) {
+	async function goTo(id: string) {
+		if (!shown.some((policy) => policy.id === id)) {
+			portfolio.view = "all";
+		}
+		setOpen([id], true);
+		await tick();
 		const card = body.querySelector<HTMLElement>(`[data-policy="${id}"]`);
 		card?.scrollIntoView({ block: "start" });
-		card?.querySelector("h3")?.focus({ preventScroll: true });
+		card?.querySelector<HTMLElement>("h3 button")?.focus({ preventScroll: true });
+	}
+	function goToTodo(id: string) {
+		const item = body.querySelector<HTMLElement>(`[data-todo="${id}"]`);
+		item?.scrollIntoView({ block: "center" });
+		item?.querySelector("input")?.focus({ preventScroll: true });
 	}
 </script>
 
@@ -120,6 +145,18 @@
 					</div>
 				</section>
 			{:else}
+				{#if due.length}
+					<div class="due abt-repel">
+						<span
+							>{due.length === 1
+								? "1 item to check is due."
+								: `${due.length} items to check are due.`}</span
+						>
+						<button type="button" class="abt-btn abt-btn--sm" onclick={() => goToTodo(due[0].id)}
+							>Show</button
+						>
+					</div>
+				{/if}
 				<Contacts
 					onEdit={(contact) => (dialog = { kind: "contact", contact })}
 					onDelete={(contact) =>
@@ -131,7 +168,19 @@
 						})}
 				/>
 				{#if shown.length}
-					<Summary onOpen={goTo} />
+					<Summary onOpen={(id) => void goTo(id)} />
+					<div class="abt-repel">
+						<h3>Details</h3>
+						<button
+							type="button"
+							class="abt-btn abt-btn--sm"
+							onclick={() =>
+								setOpen(
+									shown.map((policy) => policy.id),
+									!allOpen,
+								)}>{allOpen ? "Collapse all" : "Expand all"}</button
+						>
+					</div>
 					{#each shown as policy (policy.id)}
 						<div class="policy" data-policy={policy.id}>
 							<PolicyCard
@@ -152,6 +201,7 @@
 					<p>No insurances are managed by the people you're showing.</p>
 				{/if}
 				<Todos
+					onOpen={(id) => void goTo(id)}
 					onEdit={(todo) => (dialog = { kind: "todo", todo })}
 					onDelete={(todo) =>
 						(dialog = {
@@ -237,6 +287,17 @@
 		margin: 0;
 		line-height: 1.5;
 	}
+	h3 {
+		margin: 0;
+		font-size: var(--abt-text-lg);
+		font-weight: 600;
+	}
+	.due {
+		padding: var(--abt-space-3) var(--abt-space-4);
+		border-radius: var(--abt-radius);
+		background: var(--abt-warning-1);
+		font-size: var(--abt-text-md);
+	}
 	.problem {
 		color: var(--color-errorText);
 	}
@@ -247,8 +308,6 @@
 		max-width: 560px;
 	}
 	.start h3 {
-		margin: 0;
 		font-size: var(--abt-text-xl);
-		font-weight: 600;
 	}
 </style>

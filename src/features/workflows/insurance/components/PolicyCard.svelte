@@ -1,18 +1,26 @@
 <script lang="ts">
 	import { formatDate } from "@lib/format/date-format.svelte";
 	import { isoDate } from "@lib/format/months";
+	import { ChevronDown, ChevronRight } from "@lucide/svelte";
 	import CategoryIcon from "@lib/components/CategoryIcon.svelte";
 	import { ownerName } from "@features/workflows/portfolio/lib/store.svelte";
 	import { FREQUENCIES, KINDS, fmtPremium } from "../lib/labels";
-	import { nextPayment, total } from "../lib/premiums";
-	import { insurance } from "../lib/store.svelte";
+	import { nextPayment, perYear, total } from "../lib/premiums";
+	import { isDue } from "../lib/reminders";
+	import { insurance, setOpen } from "../lib/store.svelte";
 	import type { Policy } from "../lib/types";
+	import DueDate from "./DueDate.svelte";
 	import Rich from "./Rich.svelte";
 	import RowButtons from "./RowButtons.svelte";
 
 	const { policy, onEdit, onDelete }: { policy: Policy; onEdit: () => void; onDelete: () => void } =
 		$props();
 
+	const open = $derived(insurance.open.includes(policy.id));
+	const toCheck = $derived(
+		insurance.data.todos.filter((todo) => todo.policyId === policy.id && !todo.done),
+	);
+	const due = $derived(toCheck.some((todo) => isDue(todo, isoDate())));
 	const Icon = $derived(KINDS[policy.kind].icon);
 	const next = $derived(nextPayment(policy, isoDate()));
 	const category = $derived(insurance.categories.find((c) => c.id === policy.categoryId));
@@ -24,17 +32,12 @@
 	const expected = $derived(total(sharing));
 	const spent = $derived(insurance.spent[policy.categoryId ?? ""]);
 
-	const facts = $derived(
-		[
-			[
-				"Premium",
-				`${fmtPremium(policy.premium, policy.approximate)} ${FREQUENCIES[policy.frequency].per}`,
-			],
-			["Next payment", next && formatDate(next)],
-			["Managed by", policy.managerIds.map(ownerName).join(", ")],
-			["Insurer", policy.insurer],
-			["Policy number", policy.number],
-		].filter((fact): fact is [string, string] => !!fact[1]),
+	const yearly = $derived(fmtPremium(perYear(policy), policy.approximate));
+	const managers = $derived(policy.managerIds.map(ownerName).join(", "));
+	const used = $derived(
+		spent === undefined || expected.amount <= 0
+			? null
+			: Math.min(100, Math.max(0, (spent / expected.amount) * 100)),
 	);
 </script>
 
@@ -51,85 +54,153 @@
 	{/if}
 {/snippet}
 
-<section class="abt-card abt-stack abt-gap-5" aria-label={policy.name}>
+<section class="abt-card" aria-label={policy.name}>
 	<header>
 		<span class="icon"><Icon size={18} strokeWidth={1.75} /></span>
 		<div class="title">
-			<h3 tabindex="-1">{policy.name}</h3>
+			<h3>
+				<button
+					type="button"
+					class="toggle"
+					aria-expanded={open}
+					onclick={() => setOpen([policy.id], !open)}
+				>
+					{policy.name}
+					{#if open}<ChevronDown size={16} />{:else}<ChevronRight size={16} />{/if}
+				</button>
+			</h3>
 			{#if policy.details}<p class="quiet"><Rich text={policy.details} /></p>{/if}
 		</div>
+		{#if toCheck.length}
+			<span class="count" class:due>{toCheck.length} to check</span>
+		{/if}
+		{#if !open}
+			<div class="glance">
+				<span><span class="abt-privacy-number">{yearly}</span> a year</span>
+				{#if next}<span class="quiet">Next payment {formatDate(next)}</span>{/if}
+			</div>
+		{/if}
 		<RowButtons name={policy.name} {onEdit} {onDelete} />
 	</header>
 
-	<dl>
-		{#each facts as [label, value] (label)}
-			<div>
-				<dt>{label}</dt>
-				<dd class:abt-privacy-number={label === "Premium"}>{value}</dd>
-			</div>
-		{/each}
-		{#if policy.categoryId && insurance.categoriesLoaded}
-			<div>
-				<dt>Budget category</dt>
-				<dd>
-					{#if category}
-						<CategoryIcon id={category.id} />
-						{category.name}
-					{:else}
-						Category not found
-					{/if}
-				</dd>
-			</div>
-			{#if category && spent !== undefined}
+	{#if open}
+		<div class="abt-stack abt-gap-5 details">
+			<dl>
 				<div>
-					<dt>Spent there in the last 12 months</dt>
-					<dd>
-						<span class="abt-privacy-number">{fmtPremium(spent)}</span>
-						<span class="quiet">
-							of <span class="abt-privacy-number"
-								>{fmtPremium(expected.amount, expected.approximate)}</span
-							>
-							a year{sharing.length > 1 ? ` for ${sharing.map((p) => p.name).join(" + ")}` : ""}
-						</span>
+					<dt>Premium</dt>
+					<dd class="main">
+						<span class="abt-privacy-number">{fmtPremium(policy.premium, policy.approximate)}</span>
+					</dd>
+					<dd class="quiet">
+						{FREQUENCIES[policy.frequency].per}{#if policy.frequency !== "yearly"}, <span
+								class="abt-privacy-number">{yearly}</span
+							> a year{/if}
 					</dd>
 				</div>
-			{/if}
-		{/if}
-	</dl>
+				{#if next}
+					<div>
+						<dt>Next payment</dt>
+						<dd class="main">{formatDate(next)}</dd>
+					</div>
+				{/if}
+				{#if policy.number || policy.insurer}
+					<div>
+						<dt>{policy.number ? "Policy number" : "Insurer"}</dt>
+						<dd class="main">{policy.number || policy.insurer}</dd>
+						{#if policy.number && policy.insurer}<dd class="quiet">{policy.insurer}</dd>{/if}
+					</div>
+				{/if}
+				{#if managers}
+					<div>
+						<dt>Managed by</dt>
+						<dd class="main">{managers}</dd>
+					</div>
+				{/if}
+				{#if policy.categoryId && insurance.categoriesLoaded}
+					<div>
+						<dt>Budget category</dt>
+						<dd class="main">
+							{#if category}
+								<CategoryIcon id={category.id} />
+								{category.name}
+							{:else}
+								Category not found
+							{/if}
+						</dd>
+					</div>
+					{#if category && spent !== undefined}
+						<div class="spent">
+							<dt>Spent here this year</dt>
+							<dd class="main">
+								<span class="abt-privacy-number">{fmtPremium(spent)}</span>
+								<span class="quiet">
+									of <span class="abt-privacy-number"
+										>{fmtPremium(expected.amount, expected.approximate)}</span
+									> a year
+								</span>
+							</dd>
+							{#if used !== null}
+								<dd class="bar abt-privacy-number" aria-hidden="true">
+									<span style:width="{used}%"></span>
+								</dd>
+							{/if}
+							{#if sharing.length > 1}
+								<dd class="quiet">For {sharing.map((p) => p.name).join(" + ")}</dd>
+							{/if}
+						</div>
+					{/if}
+				{/if}
+			</dl>
 
-	{#if policy.notice}<p class="notice"><Rich text={policy.notice} /></p>{/if}
-
-	{#if policy.covered.length || policy.examples.length || policy.excluded.length || policy.tips.length}
-		<div class="columns">
-			{#if policy.covered.length}
+			{#if toCheck.length}
 				<div class="abt-stack">
-					<h4>Covered</h4>
-					<ul class="covers">
-						{#each policy.covered as cover, i (i)}
-							<li class:plain={!cover.text}>
-								<strong>{cover.title}</strong>
-								{#if cover.text}<span><Rich text={cover.text} /></span>{/if}
+					<h4>To check</h4>
+					<ul class="check">
+						{#each toCheck as todo (todo.id)}
+							<li>
+								<Rich text={todo.text} />
+								{#if todo.due}<DueDate {todo} />{/if}
 							</li>
 						{/each}
 					</ul>
 				</div>
 			{/if}
-			<div class="abt-stack abt-gap-5">
-				{@render bullets("When to use it", policy.examples, "yes")}
-				{@render bullets("Not covered", policy.excluded, "no")}
-				{@render bullets("Good to know", policy.tips, "dot")}
-			</div>
-		</div>
-	{/if}
 
-	{#if policy.claimSteps.length}
-		<div class="claim abt-stack">
-			<h4>How to make a claim</h4>
-			<ol>
-				{#each policy.claimSteps as step, i (i)}
-					<li><Rich text={step} /></li>
-				{/each}
-			</ol>
+			{#if policy.notice}<p class="notice"><Rich text={policy.notice} /></p>{/if}
+
+			{#if policy.covered.length || policy.examples.length || policy.excluded.length || policy.tips.length}
+				<div class="columns">
+					{#if policy.covered.length}
+						<div class="abt-stack">
+							<h4>Covered</h4>
+							<ul class="covers">
+								{#each policy.covered as cover, i (i)}
+									<li class:plain={!cover.text}>
+										<strong>{cover.title}</strong>
+										{#if cover.text}<span><Rich text={cover.text} /></span>{/if}
+									</li>
+								{/each}
+							</ul>
+						</div>
+					{/if}
+					<div class="abt-stack abt-gap-5">
+						{@render bullets("When to use it", policy.examples, "yes")}
+						{@render bullets("Not covered", policy.excluded, "no")}
+						{@render bullets("Good to know", policy.tips, "dot")}
+					</div>
+				</div>
+			{/if}
+
+			{#if policy.claimSteps.length}
+				<div class="claim abt-stack">
+					<h4>How to make a claim</h4>
+					<ol>
+						{#each policy.claimSteps as step, i (i)}
+							<li><Rich text={step} /></li>
+						{/each}
+					</ol>
+				</div>
+			{/if}
 		</div>
 	{/if}
 </section>
@@ -141,8 +212,10 @@
 		line-height: 1.5;
 	}
 	header {
+		position: relative;
 		display: flex;
-		align-items: start;
+		flex-wrap: wrap;
+		align-items: center;
 		gap: var(--abt-space-4);
 	}
 	.icon {
@@ -152,8 +225,60 @@
 		background: var(--abt-ink-2);
 	}
 	.title {
-		flex: 1;
+		flex: 1 1 200px;
 		min-width: 0;
+	}
+	/* The whole heading folds the card; its links and buttons sit above that. */
+	.toggle {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--abt-space-2);
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+	.toggle::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		border-radius: var(--abt-radius);
+	}
+	.toggle:focus-visible {
+		outline: none;
+	}
+	.toggle:focus-visible::after {
+		outline: 2px solid var(--abt-accent);
+		outline-offset: var(--abt-space-2);
+	}
+	header :global(.abt-btn),
+	header :global(a) {
+		position: relative;
+		z-index: 1;
+	}
+	.glance {
+		display: flex;
+		flex-direction: column;
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
+		text-align: right;
+	}
+	.count {
+		padding: var(--abt-space-1) var(--abt-space-3);
+		border-radius: var(--abt-radius-pill);
+		background: var(--abt-ink-2);
+		font-size: var(--abt-text-sm);
+		white-space: nowrap;
+	}
+	.count.due {
+		background: var(--abt-warning-2);
+		font-weight: 500;
+	}
+	.details {
+		margin-top: var(--abt-space-5);
 	}
 	h3,
 	h4,
@@ -168,7 +293,6 @@
 	h3 {
 		font-size: var(--abt-text-xl);
 		font-weight: 600;
-		outline: none;
 	}
 	h4 {
 		font-size: var(--abt-text-base);
@@ -184,10 +308,36 @@
 	dl {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--abt-space-4) var(--abt-space-6);
+		overflow: hidden;
+		border-radius: var(--abt-radius);
+		background: var(--abt-ink-1);
 	}
-	dd {
-		font-weight: 500;
+	/* Each row of facts fills the card's width. */
+	dl > div {
+		flex: 1 1 150px;
+		min-width: 0;
+		padding: var(--abt-space-4) var(--abt-space-5);
+		overflow-wrap: anywhere;
+	}
+	dl > .spent {
+		flex: 2 1 260px;
+	}
+	.main {
+		font-size: var(--abt-text-lg);
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+	}
+	.bar {
+		height: 6px;
+		margin: var(--abt-space-2) 0;
+		overflow: hidden;
+		border-radius: var(--abt-radius-pill);
+		background: var(--abt-ink-3);
+	}
+	.bar span {
+		display: block;
+		height: 100%;
+		background: var(--abt-data);
 	}
 	.notice {
 		padding: var(--abt-space-4);
@@ -223,13 +373,15 @@
 	ul.yes,
 	ul.no,
 	ul.dot,
+	ul.check,
 	ol {
 		display: flex;
 		flex-direction: column;
 		gap: var(--abt-space-2);
 		padding-left: var(--abt-space-5);
 	}
-	ul.dot {
+	ul.dot,
+	ul.check {
 		list-style: disc;
 	}
 	.yes li::marker {

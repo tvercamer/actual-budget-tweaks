@@ -105,10 +105,10 @@
 				"defaultValue": false,
 				"platform": "desktop",
 				"label": "Insurance",
-				"description": "A page for your insurances and how to use them, opened from the sidebar.",
+				"description": "A page for your insurances and how to use them, opened from the sidebar, with reminders.",
 				"icon": "shield",
 				"group": null,
-				"writes": "Saves the insurance page's own records in the budget when you add, edit, import or delete them. The people on it are Portfolio's owners. Your categories and transactions in Actual are never changed.",
+				"writes": "Saves the insurance page's own records in the budget when you add, edit, reorder, import or delete them. The people on it are Portfolio's owners. Your categories and transactions in Actual are never changed.",
 				"experimental": true
 			},
 			{

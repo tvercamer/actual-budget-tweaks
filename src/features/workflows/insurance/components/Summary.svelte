@@ -2,13 +2,15 @@
 	import { formatDate } from "@lib/format/date-format.svelte";
 	import { isoDate } from "@lib/format/months";
 	import CategoryIcon from "@lib/components/CategoryIcon.svelte";
+	import OrderHandle from "@features/workflows/portfolio/components/OrderHandle.svelte";
 	import Table, { type Column } from "@features/workflows/portfolio/components/Table.svelte";
 	import { ownerName, portfolio } from "@features/workflows/portfolio/lib/store.svelte";
+	import { Reorder } from "@features/workflows/portfolio/lib/reorder.svelte";
 	import { fmtPremium } from "../lib/labels";
 	import { nextPayment, perYear, total } from "../lib/premiums";
-	import { insurance, policiesInView } from "../lib/store.svelte";
+	import { insurance, policiesInView, setOrder } from "../lib/store.svelte";
 
-	/** Every policy in a row, to find one and see what they cost together. */
+	/** Every policy in a row, to find one, put them in order and see what they cost together. */
 	const { onOpen }: { onOpen: (id: string) => void } = $props();
 
 	type Key = "name" | "number" | "manager" | "category" | "next" | "year";
@@ -22,6 +24,10 @@
 		{ key: "year", label: "Per year", num: true },
 	]);
 	const policies = $derived(policiesInView());
+	const reorder = new Reorder(
+		() => policies.map((policy) => policy.id),
+		(ids) => setOrder("policy", ids),
+	);
 	const sum = $derived(total(policies));
 	const categories = $derived(new Map(insurance.categories.map((c) => [c.id, c.name])));
 </script>
@@ -30,12 +36,26 @@
 	{#each policies as policy (policy.id)}
 		{@const next = nextPayment(policy, isoDate())}
 		{@const category = categories.get(policy.categoryId ?? "")}
-		<tr>
+		<tr
+			class:dragged={reorder.dragged === policy.id}
+			class:before={reorder.over?.id === policy.id && !reorder.over.after}
+			class:after={reorder.over?.id === policy.id && reorder.over.after}
+			ondragover={(e) => reorder.dragOver(e, policy.id)}
+			ondrop={(e) => reorder.drop(e)}
+		>
 			<td>
-				<button type="button" class="name" onclick={() => onOpen(policy.id)}>{policy.name}</button>
+				<div class="first">
+					{#if policies.length > 1}
+						<OrderHandle {reorder} id={policy.id} label={policy.name} />
+					{/if}
+					<button type="button" class="name" onclick={() => onOpen(policy.id)}>{policy.name}</button
+					>
+				</div>
+			</td>
+			<td>
+				{policy.number}
 				{#if policy.insurer}<span class="sub">{policy.insurer}</span>{/if}
 			</td>
-			<td>{policy.number}</td>
 			{#if people}<td>{policy.managerIds.map(ownerName).join(", ")}</td>{/if}
 			<td>
 				{#if category}
@@ -58,3 +78,28 @@
 		</tr>
 	{/snippet}
 </Table>
+{#if reorder.failed}
+	<p role="alert">Couldn't save the order. Try again.</p>
+{/if}
+
+<style>
+	.first {
+		display: flex;
+		align-items: center;
+		gap: var(--abt-space-2);
+	}
+	.dragged {
+		opacity: 0.4;
+	}
+	.before td {
+		box-shadow: inset 0 2px var(--abt-accent);
+	}
+	.after td {
+		box-shadow: inset 0 -2px var(--abt-accent);
+	}
+	p {
+		margin: 0;
+		font-size: var(--abt-text-base);
+		color: var(--color-errorText);
+	}
+</style>

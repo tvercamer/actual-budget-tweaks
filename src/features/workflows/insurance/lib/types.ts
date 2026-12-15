@@ -53,6 +53,10 @@ export interface Todo {
 	id: string;
 	text: string;
 	done: boolean;
+	/** The insurance it's about. */
+	policyId: string | null;
+	/** When to be reminded of it, YYYY-MM-DD; or empty. */
+	due: string;
 	createdAt: number;
 }
 

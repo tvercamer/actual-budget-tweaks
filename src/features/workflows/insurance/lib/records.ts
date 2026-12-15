@@ -12,6 +12,11 @@ export type Kind = keyof Records;
 
 export const recordKey = (kind: Kind, id: string) => `${PREFIX}${kind}:${id}`;
 
+/** Kinds put in an order by hand, kept as a list of ids. */
+export type Ordered = "policy" | "todo";
+
+export const orderKey = (kind: Ordered) => `${PREFIX}order:${kind}`;
+
 type Raw = Record<string, unknown>;
 const KINDS: PolicyKind[] = [
 	"home",
@@ -29,6 +34,8 @@ const FREQUENCIES: Frequency[] = ["yearly", "halfyearly", "quarterly", "monthly"
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 const amount = (value: unknown): number =>
 	typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0;
+const date = (value: unknown): string =>
+	/^\d{4}-\d{2}-\d{2}$/.test(text(value)) ? text(value) : "";
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 const texts = (value: unknown): string[] => list(value).map(text).filter(Boolean);
 const isRaw = (value: unknown): value is Raw =>
@@ -51,9 +58,7 @@ const parsers: { [K in Kind]: (id: string, raw: Raw) => Records[K] | null } = {
 					premium: amount(raw.premium),
 					approximate: raw.approximate === true,
 					frequency: FREQUENCIES.find((frequency) => frequency === raw.frequency) ?? "yearly",
-					paymentDate: /^\d{4}-\d{2}-\d{2}$/.test(text(raw.paymentDate))
-						? text(raw.paymentDate)
-						: "",
+					paymentDate: date(raw.paymentDate),
 					notice: text(raw.notice),
 					covered: list(raw.covered).flatMap((item): Cover[] => {
 						const cover = isRaw(item) ? { title: text(item.title), text: text(item.text) } : null;
@@ -78,7 +83,14 @@ const parsers: { [K in Kind]: (id: string, raw: Raw) => Records[K] | null } = {
 			: null,
 	todo: (id, raw) =>
 		text(raw.text)
-			? { id, text: text(raw.text), done: raw.done === true, createdAt: amount(raw.createdAt) }
+			? {
+					id,
+					text: text(raw.text),
+					done: raw.done === true,
+					policyId: text(raw.policyId) || null,
+					due: date(raw.due),
+					createdAt: amount(raw.createdAt),
+				}
 			: null,
 };
 
@@ -111,10 +123,16 @@ export function readInsurance(prefs: Record<string, string | null | undefined>):
 	}
 	const added = (a: { id: string; createdAt: number }, b: { id: string; createdAt: number }) =>
 		a.createdAt - b.createdAt || a.id.localeCompare(b.id);
+	const arrange = <K extends Ordered>(kind: K): Records[K][] => {
+		const order = texts(parseJson(prefs[orderKey(kind)] ?? ""));
+		// One that was never moved comes after the ones that were.
+		const place = ({ id }: Records[K]) => (order.includes(id) ? order.indexOf(id) : order.length);
+		return found[kind].sort((a, b) => place(a) - place(b) || added(a, b));
+	};
 	return {
-		policies: found.policy.sort(added),
+		policies: arrange("policy"),
 		contacts: found.contact.sort(added),
-		todos: found.todo.sort(added),
+		todos: arrange("todo"),
 	};
 }
 

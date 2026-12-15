@@ -1,14 +1,28 @@
 <script lang="ts">
 	import { createLogger } from "@lib/logger";
-	import { insurance, save } from "../lib/store.svelte";
+	import OrderedList from "@features/workflows/portfolio/components/OrderedList.svelte";
+	import { KINDS } from "../lib/labels";
+	import { insurance, save, setOrder } from "../lib/store.svelte";
+	import { plainText } from "../lib/text";
 	import type { Todo } from "../lib/types";
+	import DueDate from "./DueDate.svelte";
 	import Rich from "./Rich.svelte";
 	import RowButtons from "./RowButtons.svelte";
 
 	const log = createLogger("insurance");
 
-	const { onEdit, onDelete }: { onEdit: (todo?: Todo) => void; onDelete: (todo: Todo) => void } =
-		$props();
+	const {
+		onEdit,
+		onDelete,
+		onOpen,
+	}: {
+		onEdit: (todo?: Todo) => void;
+		onDelete: (todo: Todo) => void;
+		/** Shows the insurance an item is about. */
+		onOpen: (policyId: string) => void;
+	} = $props();
+
+	const policies = $derived(new Map(insurance.data.policies.map((p) => [p.id, p])));
 
 	let failed = $state(false);
 
@@ -33,9 +47,15 @@
 		<p class="problem" role="alert">Couldn't save this to the budget. Try again.</p>
 	{/if}
 	{#if insurance.data.todos.length}
-		<ul>
-			{#each insurance.data.todos as todo (todo.id)}
-				<li>
+		<OrderedList
+			items={insurance.data.todos}
+			label={(todo) => plainText(todo.text).slice(0, 60)}
+			tall
+			onOrder={(ids) => setOrder("todo", ids)}
+		>
+			{#snippet row(todo: Todo)}
+				{@const policy = policies.get(todo.policyId ?? "")}
+				<div class="item" data-todo={todo.id}>
 					<label class:done={todo.done}>
 						<input
 							type="checkbox"
@@ -44,10 +64,21 @@
 						/>
 						<span><Rich text={todo.text} /></span>
 					</label>
-					<RowButtons name="item" onEdit={() => onEdit(todo)} onDelete={() => onDelete(todo)} />
-				</li>
-			{/each}
-		</ul>
+					{#if policy || todo.due}
+						<div class="abt-cluster about">
+							{#if policy}
+								{@const Icon = KINDS[policy.kind].icon}
+								<button type="button" title="Show this insurance" onclick={() => onOpen(policy.id)}
+									><Icon size={12} />{policy.name}</button
+								>
+							{/if}
+							{#if todo.due}<DueDate {todo} />{/if}
+						</div>
+					{/if}
+				</div>
+				<RowButtons name="item" onEdit={() => onEdit(todo)} onDelete={() => onDelete(todo)} />
+			{/snippet}
+		</OrderedList>
 	{:else}
 		<p>Questions for your insurer, or cover you still need to look into.</p>
 	{/if}
@@ -69,19 +100,34 @@
 	.problem {
 		color: var(--color-errorText);
 	}
-	ul {
+	.item {
 		display: flex;
+		flex: 1;
 		flex-direction: column;
-		gap: var(--abt-space-3);
-		margin: 0;
-		padding: 0;
-		list-style: none;
+		gap: var(--abt-space-2);
+		min-width: 0;
+		padding: var(--abt-space-2) var(--abt-space-4) var(--abt-space-3) var(--abt-space-2);
 	}
-	li {
-		display: flex;
-		align-items: start;
-		justify-content: space-between;
-		gap: var(--abt-space-4);
+	/* In line with the text, past the tick box. */
+	.about {
+		padding-left: var(--abt-space-5);
+	}
+	.about button {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--abt-space-2);
+		padding: var(--abt-space-1) var(--abt-space-3);
+		border: 0;
+		border-radius: var(--abt-radius-pill);
+		background: var(--abt-ink-2);
+		color: inherit;
+		font: inherit;
+		font-size: var(--abt-text-sm);
+		text-align: left;
+		cursor: pointer;
+	}
+	.about button:hover {
+		background: var(--abt-ink-3);
 	}
 	label {
 		display: flex;

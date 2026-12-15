@@ -10,7 +10,7 @@
 
 <script lang="ts">
 	import { Pencil, Trash2 } from "@lucide/svelte";
-	import { portfolio } from "../lib/store.svelte";
+	import { portfolio, setOrder } from "../lib/store.svelte";
 	import OrderedList from "./OrderedList.svelte";
 
 	/** The cards listing owners and profiles, on the setup page of both Portfolio and Insurance. */
@@ -30,7 +30,7 @@
 
 {#snippet list(kind: "owner" | "profile", items: (Owner | Profile)[], empty: string)}
 	{#if items.length}
-		<OrderedList {kind} {items}>
+		<OrderedList {items} label={(item) => item.name} onOrder={(ids) => setOrder(kind, ids)}>
 			{#snippet row(item: Owner | Profile)}
 				{@const used = kind === "owner" && inUse(item.id)}
 				<span class="who">

@@ -1,6 +1,7 @@
 import { calculate, query, send } from "@lib/actual/actual-api";
 import { loadCurrency } from "@lib/format/currency";
 import { isoDate } from "@lib/format/months";
+import { lastShown, rememberShown } from "@lib/last-shown";
 import { numberPrefs } from "@lib/format/number-format.svelte";
 import { createLogger } from "@lib/logger";
 import type { Category, CategoryGroup } from "@lib/types/actual-schema";
@@ -8,7 +9,15 @@ import {
 	load as loadPortfolio,
 	ownersInView,
 } from "@features/workflows/portfolio/lib/store.svelte";
-import { readInsurance, recordKey, type ImportPlan, type Kind, type Records } from "./records";
+import {
+	orderKey,
+	readInsurance,
+	recordKey,
+	type ImportPlan,
+	type Kind,
+	type Ordered,
+	type Records,
+} from "./records";
 import type { InsuranceData, Policy } from "./types";
 
 const log = createLogger("insurance");
@@ -16,6 +25,8 @@ const log = createLogger("insurance");
 const EMPTY: InsuranceData = { policies: [], contacts: [], todos: [] };
 
 export type Tab = "overview" | "setup";
+
+const OPEN_KEY = "insurance-open";
 
 export interface BudgetCategory {
 	id: string;
@@ -30,11 +41,19 @@ export const insurance = $state({
 	/** Expense categories, in the budget's order. */
 	categories: [] as BudgetCategory[],
 	categoriesLoaded: false,
-	/** Spent in each linked category over the last 12 months, in whole units. */
+	/** Spent in each linked category this calendar year, in whole units. */
 	spent: {} as Record<string, number>,
 	status: "loading" as "loading" | "ready" | "failed",
 	tab: "overview" as Tab,
+	/** The policies whose cards are unfolded, kept in this browser. */
+	open: lastShown<string[]>(OPEN_KEY, []),
 });
+
+export function setOpen(ids: string[], open: boolean): void {
+	const rest = insurance.open.filter((id) => !ids.includes(id));
+	insurance.open = open ? [...rest, ...ids] : rest;
+	rememberShown(OPEN_KEY, insurance.open);
+}
 
 /** The policies someone in view manages, or all of them when everyone is. */
 export function policiesInView(): Policy[] {
@@ -74,8 +93,7 @@ async function loadCategories(): Promise<void> {
 
 async function loadSpent(): Promise<void> {
 	const linked = new Set(insurance.data.policies.flatMap((policy) => policy.categoryId ?? []));
-	const from = new Date();
-	from.setFullYear(from.getFullYear() - 1);
+	const today = isoDate();
 	const entries = await Promise.all(
 		[...linked].map(async (category) => {
 			const sum = await calculate<number | null>(
@@ -84,7 +102,7 @@ async function loadSpent(): Promise<void> {
 				{
 					filter: {
 						category,
-						$and: [{ date: { $gt: isoDate(from) } }, { date: { $lte: isoDate() } }],
+						$and: [{ date: { $gte: `${today.slice(0, 4)}-01-01` } }, { date: { $lte: today } }],
 					},
 				},
 			);
@@ -93,6 +111,10 @@ async function loadSpent(): Promise<void> {
 	);
 	insurance.spent = Object.fromEntries(entries);
 }
+
+/** The records in the open budget, without showing them on the page. */
+export const readRecords = async (): Promise<InsuranceData> =>
+	readInsurance(await send<Record<string, string | null | undefined>>("preferences/get"));
 
 async function loadRecords(): Promise<void> {
 	await loadCurrency();
@@ -133,10 +155,10 @@ export function reset(): void {
 	insurance.status = "loading";
 }
 
-async function write(id: string, value: unknown): Promise<void> {
+async function write(key: string, value: unknown): Promise<void> {
 	writes++;
 	// Actual can't delete a preference row, so a removed record is an empty one.
-	await send("preferences/save", { id, value: value === null ? null : JSON.stringify(value) });
+	await send("preferences/save", { id: key, value: value === null ? null : JSON.stringify(value) });
 	writes++;
 }
 
@@ -149,6 +171,30 @@ export async function save<K extends Kind>(kind: K, item: Records[K]): Promise<v
 export async function remove(kind: Kind, id: string): Promise<void> {
 	await write(recordKey(kind, id), null);
 	await load();
+}
+
+/** Puts the given records in this order; any that aren't in view keep their place. */
+export async function setOrder(kind: Ordered, ids: string[]): Promise<void> {
+	const arrange = <T extends { id: string }>(items: T[]): T[] => {
+		const byId = new Map(items.map((item) => [item.id, item]));
+		const moved = ids.flatMap((id) => byId.get(id) ?? []);
+		const moving = new Set(moved.map((item) => item.id));
+		return items.map((item) => (moving.has(item.id) ? moved.shift()! : item));
+	};
+	let all: { id: string }[];
+	if (kind === "policy") {
+		all = insurance.data.policies = arrange(insurance.data.policies);
+	} else {
+		all = insurance.data.todos = arrange(insurance.data.todos);
+	}
+	try {
+		await write(
+			orderKey(kind),
+			all.map((item) => item.id),
+		);
+	} finally {
+		await load();
+	}
 }
 
 export async function saveImport(plan: ImportPlan): Promise<void> {

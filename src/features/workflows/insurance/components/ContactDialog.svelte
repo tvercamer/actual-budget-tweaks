@@ -30,7 +30,7 @@
 	<Field label="When or who" wide>
 		<input class="abt-input" bind:value={draft.label} placeholder="Accident or breakdown (24/7)" />
 	</Field>
-	<Field label="Phone number, address or website" wide>
+	<Field label="Phone number, email address or website" wide>
 		<input class="abt-input" bind:value={draft.value} />
 	</Field>
 	<Field label="Note (optional)" wide>

@@ -1,4 +1,4 @@
-import type { Cover } from "./types";
+import type { Contact, Cover } from "./types";
 
 export interface Part {
 	text: string;
@@ -27,9 +27,45 @@ export function parts(text: string): Part[] {
 	return out;
 }
 
+/** Text without its markup. */
+export const plainText = (text: string): string =>
+	parts(text)
+		.map((part) => part.text)
+		.join("");
+
 /** A tel: address for text that is nothing but a phone number. */
 export const phoneLink = (text: string): string | null =>
-	/^\+?[\d\s./()-]{3,}$/.test(text.trim()) ? `tel:${text.replace(/[^\d+]/g, "")}` : null;
+	/^\+?[\d\s./()-]{3,}$/.test(text.trim())
+		? // The (0) in +32 (0)3 is only dialled from inside the country.
+			`tel:${text.replace(/^(\s*\+.*?)\(0\)/, "$1").replace(/[^\d+]/g, "")}`
+		: null;
+
+export interface ContactLink {
+	type: "phone" | "email" | "website";
+	href: string;
+}
+
+/**
+ * What choosing a contact opens: its phone number, email address or website, else the first link in
+ * its note. Null when there's nothing to open.
+ */
+export function contactLink({ value, note }: Pick<Contact, "value" | "note">): ContactLink | null {
+	const text = value.trim();
+	const phone = phoneLink(text);
+	if (phone) {
+		return { type: "phone", href: phone };
+	}
+	if (/^[^\s@:/?&]+@[^\s@:/?&]+\.[^\s@:/?&]+$/.test(text)) {
+		return { type: "email", href: `mailto:${text}` };
+	}
+	const href =
+		parts(text).find((part) => part.href)?.href ??
+		// An address typed without its https://.
+		(/^([a-z\d-]+\.)+[a-z]{2,}(\/\S*)?$/i.test(text)
+			? `https://${text}`
+			: parts(note).find((part) => part.href)?.href);
+	return href ? { type: "website", href } : null;
+}
 
 export const toLines = (items: string[]): string => items.join("\n");
 export const fromLines = (text: string): string[] =>
