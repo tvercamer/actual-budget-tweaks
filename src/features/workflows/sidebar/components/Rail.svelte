@@ -2,6 +2,10 @@
 	import { sidebarClosedAccounts } from "@features/appearance/sidebar-closed-accounts";
 	import { isOverlayOpen, leaveOverlay } from "@features/core/overlay-page";
 	import { graphView, openGraphView } from "@features/workflows/graph-view";
+	import {
+		enhancedSchedulesPage,
+		openEnhancedSchedules,
+	} from "@features/workflows/enhanced-schedules";
 	import { openInsurance, insurancePage } from "@features/workflows/insurance";
 	import { openPortfolio, portfolioPage } from "@features/workflows/portfolio";
 	import { openCalendar, spendingCalendar } from "@features/workflows/spending-calendar";
@@ -21,6 +25,7 @@
 		PanelLeftOpen,
 		Plus,
 		Search,
+		CalendarArrowDown,
 		Shield,
 	} from "@lucide/svelte";
 	import { portal } from "../actions/portal";
@@ -68,6 +73,7 @@
 	const graphFeatureEnabled = $derived(graphFeature.current);
 	const portfolioFeature = storedValue<boolean>(() => portfolioPage.context);
 	const insuranceFeature = storedValue<boolean>(() => insurancePage.context);
+	const enhancedSchedulesFeature = storedValue<boolean>(() => enhancedSchedulesPage.context);
 
 	function openTweaks() {
 		leaveOverlay(tweaksItem.path);
@@ -410,6 +416,18 @@
 			use:tooltip={"Insurance"}
 		>
 			<Shield strokeWidth={1.5} />
+		</button>
+	{/if}
+	{#if enhancedSchedulesFeature.current}
+		<button
+			type="button"
+			class="rail-icon"
+			class:active={isActive(Page.EnhancedSchedules)}
+			onclick={openEnhancedSchedules}
+			aria-label="Enhanced Schedules"
+			use:tooltip={"Enhanced Schedules"}
+		>
+			<CalendarArrowDown strokeWidth={1.5} />
 		</button>
 	{/if}
 	{#if showAccounts}

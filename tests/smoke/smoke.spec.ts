@@ -538,6 +538,7 @@ test("ABT on every page", async ({ page }) => {
 				["graph-view", "Graph"],
 				["portfolio", "Portfolio"],
 				["insurance", "Insurance"],
+				["enhanced-schedules", "Enhanced Schedules"],
 				["spending-calendar-enabled", "Calendar"],
 			]) {
 				const row = page.locator(`.settings-page [data-testid="${key}"]`);

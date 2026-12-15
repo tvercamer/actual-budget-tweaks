@@ -112,6 +112,18 @@
 				"experimental": true
 			},
 			{
+				"key": "enhanced-schedules",
+				"type": "checkbox",
+				"defaultValue": false,
+				"platform": "desktop",
+				"label": "Enhanced Schedules",
+				"description": "A page to import payments whose amount changes each time, such as a loan's, from an Excel file.",
+				"icon": "calendarArrowDown",
+				"group": null,
+				"writes": "Creates, updates and deletes schedules and their rules in Actual when you import a file, schedule more of it or remove it, and saves the imported payments in the budget. Schedules you made yourself are never changed.",
+				"experimental": true
+			},
+			{
 				"key": "loan-payoff",
 				"type": "checkbox",
 				"defaultValue": false,

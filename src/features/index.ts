@@ -64,6 +64,7 @@ import { liveSidebarNotice } from "./workflows/sidebar/notice";
 import { spendingCalendar } from "./workflows/spending-calendar";
 import { syncRecap } from "./workflows/sync-recap";
 import { graphView } from "./workflows/graph-view";
+import { enhancedSchedulesPage } from "./workflows/enhanced-schedules";
 import { insurancePage } from "./workflows/insurance";
 import { portfolioPage } from "./workflows/portfolio";
 import { ownersSetting } from "./workflows/portfolio/owners";
@@ -111,6 +112,7 @@ export const scriptSections: SettingsSection[] = [
 					graphView,
 					portfolioPage,
 					insurancePage,
+					enhancedSchedulesPage,
 					loanPayoff,
 				],
 			},

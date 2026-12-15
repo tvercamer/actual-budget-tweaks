@@ -831,7 +831,7 @@
 			<p>
 				Clears everything ABT saved in this budget: settings, icons, category colours, account
 				groups, shortcuts and loan plans. On a shared budget, that includes everyone's. Your
-				portfolio's and insurances' records stay in the budget.
+				portfolio's, insurances' and imported schedules' records stay in the budget.
 			</p>
 			<p>
 				ABT then turns off in this browser so nothing is saved again. Actual keeps the emptied

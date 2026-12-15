@@ -23,6 +23,10 @@
 	import { compactAge } from "@features/workflows/reconcile/relative-time";
 	import { openInsights, templatePlan } from "@features/workflows/template-plan";
 	import { graphView, openGraphView } from "@features/workflows/graph-view";
+	import {
+		enhancedSchedulesPage,
+		openEnhancedSchedules,
+	} from "@features/workflows/enhanced-schedules";
 	import { openInsurance, insurancePage } from "@features/workflows/insurance";
 	import { openPortfolio, portfolioPage } from "@features/workflows/portfolio";
 	import { themes } from "@lib/design";
@@ -49,6 +53,7 @@
 		LayoutGrid,
 		ListChecks,
 		Network,
+		CalendarArrowDown,
 		Shield,
 		TrendingUp,
 		Paintbrush,
@@ -366,6 +371,9 @@
 				: []),
 			...(enabled[insurancePage.context.key]
 				? [{ label: "Insurance", icon: Shield, run: openInsurance }]
+				: []),
+			...(enabled[enhancedSchedulesPage.context.key]
+				? [{ label: "Enhanced Schedules", icon: CalendarArrowDown, run: openEnhancedSchedules }]
 				: []),
 			{ label: "Tweaks", icon: Wrench, run: () => navigate(TWEAKS_PATH) },
 		];
