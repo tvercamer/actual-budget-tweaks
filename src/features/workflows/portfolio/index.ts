@@ -21,6 +21,7 @@ export const portfolioPage = defineSetting({
 	description: "A page for tracking your investments, opened from the sidebar.",
 	icon: "portfolio",
 	experimental: true,
+	platform: "all",
 	writes:
 		"Saves the portfolio's own records in the budget when you add, edit, reorder, import or delete them, or update prices. Your accounts and transactions in Actual are never changed.",
 	context: {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { leaveOverlay } from "@features/core/overlay-page";
 	import { MOBILE_NAV } from "@lib/actual-dom";
 	import { navigate } from "@lib/actual/actual-api";
 	import { watchDom, watchElement } from "@lib/dom/dom-watcher";
@@ -37,7 +38,12 @@
 				hidden = nav.dataset.navbarState === "hidden";
 			},
 			nav,
-			{ attributes: true, attributeFilter: ["data-navbar-state"], childList: true, subtree: true },
+			{
+				attributes: true,
+				attributeFilter: ["data-navbar-state", "data-active"],
+				childList: true,
+				subtree: true,
+			},
 		);
 	});
 
@@ -52,13 +58,19 @@
 	const primary = $derived(PRIMARY.flatMap((p) => links.filter((l) => l.path === p)));
 	const add = $derived(links.find((l) => l.path === ADD_PATH));
 	const more = $derived(links.filter((l) => !PRIMARY.includes(l.path) && l.path !== ADD_PATH));
-	const moreActive = $derived(more.some((l) => isActive(l.path, path)));
+	const moreActive = $derived(more.some((l) => isActive(l, path, links)));
 
-	function go(e: MouseEvent, to: string) {
+	function go(e: MouseEvent, link: NavLink) {
 		e.preventDefault();
 		moreOpen = false;
-		if (to !== location.pathname) {
-			navigate(to);
+		if (link.overlay) {
+			link.overlay.el.click();
+			return;
+		}
+		// Closes an ABT page over this one at once, or over another once Actual has drawn it.
+		leaveOverlay(link.path);
+		if (link.path !== location.pathname) {
+			navigate(link.path);
 		}
 	}
 </script>
@@ -66,10 +78,10 @@
 {#snippet tab(link: NavLink)}
 	<a
 		class="tabbar__tab"
-		class:is-active={!moreOpen && isActive(link.path, path)}
+		class:is-active={!moreOpen && isActive(link, path, links)}
 		href={link.path}
-		aria-current={isActive(link.path, path) ? "page" : undefined}
-		onclick={(e) => go(e, link.path)}
+		aria-current={isActive(link, path, links) ? "page" : undefined}
+		onclick={(e) => go(e, link)}
 	>
 		<span class="tabbar__icon"><link.icon size={22} strokeWidth={1.75} /></span>
 		<span>{link.label}</span>
@@ -82,12 +94,7 @@
 			{@render tab(link)}
 		{/each}
 		{#if add}
-			<a
-				class="tabbar__add"
-				href={add.path}
-				aria-label={add.label}
-				onclick={(e) => go(e, add.path)}
-			>
+			<a class="tabbar__add" href={add.path} aria-label={add.label} onclick={(e) => go(e, add)}>
 				<span class="tabbar__add-tile"><Plus size={22} strokeWidth={2.25} /></span>
 			</a>
 		{/if}
@@ -108,8 +115,9 @@
 	{#if moreOpen}
 		<MoreSheet
 			links={more}
+			all={links}
 			current={path}
-			onpick={(e, to) => go(e, to)}
+			onpick={go}
 			onclose={() => (moreOpen = false)}
 		/>
 	{/if}

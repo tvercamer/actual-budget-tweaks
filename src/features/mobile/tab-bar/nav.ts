@@ -1,3 +1,4 @@
+import { OVERLAY_LINK_ATTR } from "@features/core/overlay-page";
 import {
 	Bell,
 	CalendarDays,
@@ -35,16 +36,37 @@ export interface NavLink {
 	path: string;
 	label: string;
 	icon: LucideIcon;
+	/** An ABT page's link: opened by clicking it, since Actual's router doesn't know its path. */
+	overlay?: { el: HTMLAnchorElement; svg: string; active: boolean };
 }
 
 /** Actual's own links, so its labels (translated) and its choice of pages carry over. */
 export function readLinks(nav: Element): NavLink[] {
 	return [...nav.querySelectorAll<HTMLAnchorElement>("a[href]")].map((a) => {
 		const path = new URL(a.href).pathname;
-		return { path, label: a.textContent?.trim() || path.slice(1), icon: ICONS[path] ?? Circle };
+		const link: NavLink = {
+			path,
+			label: a.textContent?.trim() || path.slice(1),
+			icon: ICONS[path] ?? Circle,
+		};
+		if (a.hasAttribute(OVERLAY_LINK_ATTR)) {
+			link.overlay = {
+				el: a,
+				svg: a.querySelector("svg")?.outerHTML ?? "",
+				active: a.dataset.active === "true",
+			};
+		}
+		return link;
 	});
 }
 
-export function isActive(path: string, current: string): boolean {
-	return current === path || current.startsWith(`${path}/`);
+/** An ABT page covers Actual's, so while one is open none of Actual's own links is current. */
+export function isActive(link: NavLink, current: string, links: NavLink[]): boolean {
+	if (link.overlay) {
+		return link.overlay.active;
+	}
+	if (links.some((l) => l.overlay?.active)) {
+		return false;
+	}
+	return current === link.path || current.startsWith(`${link.path}/`);
 }

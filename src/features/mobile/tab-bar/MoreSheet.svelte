@@ -6,13 +6,16 @@
 
 	const {
 		links,
+		all,
 		current,
 		onpick,
 		onclose,
 	}: {
 		links: NavLink[];
+		/** Every link, the tab bar's included, which decides whether an ABT page is open. */
+		all: NavLink[];
 		current: string;
-		onpick: (e: MouseEvent, path: string) => void;
+		onpick: (e: MouseEvent, link: NavLink) => void;
 		onclose: () => void;
 	} = $props();
 
@@ -88,11 +91,18 @@
 			<li>
 				<a
 					href={link.path}
-					class:is-active={isActive(link.path, current)}
-					aria-current={isActive(link.path, current) ? "page" : undefined}
-					onclick={(e) => onpick(e, link.path)}
+					class:is-active={isActive(link, current, all)}
+					aria-current={isActive(link, current, all) ? "page" : undefined}
+					onclick={(e) => onpick(e, link)}
 				>
-					<span class="sheet__icon"><link.icon size={18} strokeWidth={1.75} /></span>
+					<span class="sheet__icon">
+						{#if link.overlay}
+							<!-- eslint-disable-next-line svelte/no-at-html-tags -- ABT's own icon, copied from its link -->
+							{@html link.overlay.svg}
+						{:else}
+							<link.icon size={18} strokeWidth={1.75} />
+						{/if}
+					</span>
 					<span class="sheet__label">{link.label}</span>
 					<ChevronRight size={16} class="sheet__chevron" />
 				</a>
@@ -188,6 +198,11 @@
 		flex-shrink: 0;
 		border-radius: var(--abt-radius-sm);
 		background: var(--abt-ink-2);
+	}
+
+	.sheet__icon :global(svg) {
+		width: 18px;
+		height: 18px;
 	}
 
 	.sheet__list a.is-active {

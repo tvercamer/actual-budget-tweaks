@@ -241,7 +241,8 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--abt-space-5);
-		padding: var(--abt-space-5) var(--abt-page-gutter) var(--abt-space-6);
+		padding: var(--abt-space-5) var(--abt-page-gutter)
+			calc(var(--abt-space-6) + var(--abt-page-bottom));
 	}
 	.policy {
 		scroll-margin-top: var(--abt-space-4);

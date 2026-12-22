@@ -158,6 +158,21 @@
 	table :global(.name:hover) {
 		text-decoration: underline;
 	}
+	/* On a phone the table scrolls sideways: text columns keep a readable width rather than
+	   wrapping a word a line, and the first stays in view to say which row is which. */
+	@media not all and (min-width: 512px) {
+		th:not(.num, .actions),
+		table :global(td:not(.num, .actions)) {
+			min-width: 11em;
+		}
+		table :global(tr > :first-child) {
+			position: sticky;
+			left: 0;
+			z-index: 1;
+			background: var(--abt-panel-surface);
+			box-shadow: 1px 0 0 var(--abt-line);
+		}
+	}
 	.sr {
 		position: absolute;
 		width: 1px;

@@ -22,6 +22,7 @@ export const enhancedSchedulesPage = defineSetting({
 		"A page to import payments whose amount changes each time, such as a loan's, from an Excel file.",
 	icon: "calendarArrowDown",
 	experimental: true,
+	platform: "all",
 	writes:
 		"Creates, updates and deletes schedules and their rules in Actual when you import a file, schedule more of it or remove it, and saves the imported payments in the budget. Schedules you made yourself are never changed.",
 	context: {

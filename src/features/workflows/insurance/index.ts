@@ -23,6 +23,7 @@ export const insurancePage = defineSetting({
 		"A page for your insurances and how to use them, opened from the sidebar, with reminders.",
 	icon: "shield",
 	experimental: true,
+	platform: "all",
 	writes:
 		"Saves the insurance page's own records in the budget when you add, edit, reorder, import or delete them. The people on it are the owners in ABT's settings. Your categories and transactions in Actual are never changed.",
 	context: {

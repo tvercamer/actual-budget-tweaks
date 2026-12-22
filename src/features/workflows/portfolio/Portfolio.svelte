@@ -326,7 +326,8 @@
 		gap: var(--abt-space-5);
 		/* Charts grow with the page, so they don't flatten out on a wide screen. */
 		--pf-plot-height: clamp(200px, 18cqi, 400px);
-		padding: var(--abt-space-5) var(--abt-page-gutter) var(--abt-space-6);
+		padding: var(--abt-space-5) var(--abt-page-gutter)
+			calc(var(--abt-space-6) + var(--abt-page-bottom));
 	}
 	p {
 		margin: 0;

@@ -1,6 +1,6 @@
 import { sidepanel } from "@features/core/side-panel";
 import { SIDEBAR_ATTR } from "@features/core/side-panel/api";
-import { CONTENT_GRID, SCHEDULES_LINK } from "@lib/actual-dom";
+import { CONTENT_GRID, MOBILE_NAV, SCHEDULES_LINK } from "@lib/actual-dom";
 import {
 	Page,
 	addressedOverlay,
@@ -9,6 +9,7 @@ import {
 	overlayHash,
 	setOverlayPage,
 } from "@lib/actual/pages";
+import { DESKTOP_QUERY } from "@lib/actual/pages";
 import { OVERLAY_ATTR, holdPage, releasePage, rememberOverlayOpen } from "@lib/actual/overlay-hold";
 import { pauseWatchersIn, watchDom } from "@lib/dom/dom-watcher";
 import { watchRoute } from "@lib/dom/route-watcher";
@@ -19,6 +20,12 @@ import { type Component, mount, unmount } from "svelte";
  * than routing, since Actual's router would redirect an address it doesn't know.
  */
 const CLOSE_ATTR = "data-abt-overlay-close";
+/** Marks a link ABT added to one of Actual's menus for one of its pages. */
+export const OVERLAY_LINK_ATTR = "data-abt-overlay-link";
+
+const desktopView = matchMedia(DESKTOP_QUERY);
+/** On Actual's mobile menu while it holds ABT's links: five a row keeps them all in its two rows. */
+const MOBILE_GRID_ATTR = "data-abt-nav-grid";
 
 let current: {
 	page: Page;
@@ -272,7 +279,7 @@ function attachCloseListeners(): void {
 	for (const link of document.querySelectorAll(`a[href^="/"]:not([${CLOSE_ATTR}])`)) {
 		link.setAttribute(CLOSE_ATTR, "");
 		link.addEventListener("click", () => {
-			if (current && !link.hasAttribute("data-abt-overlay-link")) {
+			if (current && !link.hasAttribute(OVERLAY_LINK_ATTR)) {
 				leaveOverlay(new URL((link as HTMLAnchorElement).href).pathname);
 			}
 		});
@@ -333,9 +340,44 @@ export function followOverlayPage(page: Page, open: () => void): () => void {
 	};
 }
 
+/** Turns a copy of Actual's Schedules link into one that opens an ABT page. */
+function retarget(
+	link: HTMLAnchorElement,
+	opts: { attr: string; label: string; iconSvg: string; page: Page; open: () => void },
+	iconSize?: number,
+): void {
+	link.setAttribute(opts.attr, "");
+	link.setAttribute(OVERLAY_LINK_ATTR, "");
+	link.setAttribute("data-active", "false");
+	link.href = `/${opts.page}`;
+	link.removeAttribute("aria-current");
+	const svg = link.querySelector("svg");
+	if (svg) {
+		const tmp = document.createElement("div");
+		tmp.innerHTML = opts.iconSvg;
+		const icon = tmp.firstElementChild!;
+		if (iconSize) {
+			icon.setAttribute("width", String(iconSize));
+			icon.setAttribute("height", String(iconSize));
+		}
+		svg.replaceWith(icon);
+	}
+	// The desktop link's label is in its own element; the mobile one's is a bare text node.
+	const label = [...link.querySelectorAll("*"), link]
+		.flatMap((el) => [...el.childNodes])
+		.find((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim() === "Schedules");
+	if (label) {
+		label.textContent = opts.label;
+	}
+	link.addEventListener("click", (e) => {
+		e.preventDefault();
+		opts.open();
+	});
+}
+
 /**
- * A link in Actual's own sidebar, cloned from Schedules' so it matches. Returns a cleanup.
- * The live sidebar draws its own links instead.
+ * A link in Actual's own sidebar, and in its mobile menu, cloned from Schedules' so it matches.
+ * Returns a cleanup. The live sidebar draws its own links instead.
  */
 export function addNativeNavLink(opts: {
 	attr: string;
@@ -345,44 +387,42 @@ export function addNativeNavLink(opts: {
 	open: () => void;
 }): () => void {
 	const inject = () => {
-		const existing = document.querySelector(`[${opts.attr}]`);
-		if (existing) {
-			existing.setAttribute("data-active", String(matchesPage(opts.page)));
-			return;
-		}
-		const wrapper = document.querySelector(SCHEDULES_LINK)?.parentElement;
-		if (!wrapper?.parentElement) {
-			return;
-		}
-		const clone = wrapper.cloneNode(true) as HTMLElement;
-		const link = clone.querySelector("a");
-		if (!link) {
-			return;
-		}
-		link.setAttribute(opts.attr, "");
-		link.setAttribute("data-abt-overlay-link", "");
-		link.setAttribute("data-active", "false");
-		link.href = `/${opts.page}`;
-		link.removeAttribute("aria-current");
-		const svg = link.querySelector("svg");
-		if (svg) {
-			const tmp = document.createElement("div");
-			tmp.innerHTML = opts.iconSvg;
-			svg.replaceWith(tmp.firstElementChild!);
-		}
-		const textNodes = link.querySelectorAll("span, div");
-		for (let i = textNodes.length - 1; i >= 0; i--) {
-			const node = textNodes[i];
-			if (node.textContent?.trim() === "Schedules" && node.children.length === 0) {
-				node.textContent = opts.label;
-				break;
+		const active = String(matchesPage(opts.page));
+		for (const existing of document.querySelectorAll(`[${opts.attr}]`)) {
+			if (existing.getAttribute("data-active") !== active) {
+				existing.setAttribute("data-active", active);
 			}
 		}
-		link.addEventListener("click", (e) => {
-			e.preventDefault();
-			opts.open();
-		});
-		wrapper.parentElement.insertBefore(clone, wrapper.nextSibling);
+
+		// Only Actual's menu for the view showing: the tab bar's More sheet has a Schedules link too.
+		if (desktopView.matches) {
+			injectDesktop();
+		} else {
+			injectMobile();
+		}
+	};
+	const injectDesktop = () => {
+		// The sidebar wraps each link, so the wrapper is what's cloned.
+		const wrapper = document.querySelector(SCHEDULES_LINK)?.parentElement;
+		if (wrapper?.parentElement && !wrapper.parentElement.querySelector(`[${opts.attr}]`)) {
+			const clone = wrapper.cloneNode(true) as HTMLElement;
+			const link = clone.querySelector("a");
+			if (link) {
+				retarget(link, opts);
+				wrapper.parentElement.insertBefore(clone, wrapper.nextSibling);
+			}
+		}
+	};
+	// Actual's mobile menu is a grid of bare links, at its own icon size.
+	const injectMobile = () => {
+		const mobileNav = document.querySelector(MOBILE_NAV);
+		const mobile = mobileNav?.querySelector<HTMLAnchorElement>(SCHEDULES_LINK);
+		if (mobile?.parentElement && !mobileNav?.querySelector(`[${opts.attr}]`)) {
+			const clone = mobile.cloneNode(true) as HTMLAnchorElement;
+			retarget(clone, opts, Number(mobile.querySelector("svg")?.getAttribute("width")) || 22);
+			mobile.parentElement.insertBefore(clone, mobile.nextSibling);
+			mobile.parentElement.setAttribute(MOBILE_GRID_ATTR, "");
+		}
 	};
 	// After the frame: Actual's sidebar settles its links in the same pass that adds them.
 	const unwatch = watchDom(() => requestAnimationFrame(inject));
@@ -396,6 +436,12 @@ export function addNativeNavLink(opts: {
 				parent.remove();
 			} else {
 				el.remove();
+			}
+			if (
+				parent?.hasAttribute(MOBILE_GRID_ATTR) &&
+				!parent.querySelector(`[${OVERLAY_LINK_ATTR}]`)
+			) {
+				parent.removeAttribute(MOBILE_GRID_ATTR);
 			}
 		}
 	};
