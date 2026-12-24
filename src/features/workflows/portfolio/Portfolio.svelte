@@ -2,7 +2,7 @@
 	import { reloadOnOutsideChange } from "@features/core/overlay-page";
 	import { loadDatePrefs } from "@lib/format/date-format.svelte";
 	import { createLogger } from "@lib/logger";
-	import { Plus, RefreshCw } from "@lucide/svelte";
+	import { Plus, RefreshCw, Scale } from "@lucide/svelte";
 	import { onMount } from "svelte";
 	import AccountDialog from "./components/AccountDialog.svelte";
 	import Accounts from "./components/Accounts.svelte";
@@ -13,6 +13,7 @@
 	import CurrencyPicker from "./components/CurrencyPicker.svelte";
 	import ImportDialog from "./components/ImportDialog.svelte";
 	import ImportExport from "./components/ImportExport.svelte";
+	import MissingPayeesDialog from "./components/MissingPayeesDialog.svelte";
 	import Overview from "./components/Overview.svelte";
 	import PeopleFilter from "./components/PeopleFilter.svelte";
 	import TransactionDialog from "./components/TransactionDialog.svelte";
@@ -20,12 +21,16 @@
 	import { breaksSales } from "./lib/calculations";
 	import type { ImportPlan } from "./lib/csv";
 	import {
+		comparable,
 		load,
 		oversold,
 		portfolio,
+		readGaps,
 		remove,
 		removeAsset,
+		removeUpdates,
 		reset,
+		updateAccounts,
 		updatePrices,
 		type Tab,
 	} from "./lib/store.svelte";
@@ -45,6 +50,7 @@
 		| { kind: "asset"; asset?: Asset }
 		| { kind: "account"; account?: PortfolioAccount }
 		| { kind: "tx"; transaction?: Transaction; copy?: boolean; assetId?: string }
+		| { kind: "payees"; accounts: PortfolioAccount[] }
 		| { kind: "import"; plan: ImportPlan }
 		| { kind: "confirm"; title: string; message: string; run: () => Promise<void> };
 	let dialog = $state.raw<Dialog | null>(null);
@@ -86,9 +92,60 @@
 		}
 	}
 
+	const canUpdateAccounts = $derived(
+		comparable() &&
+			data.accounts.some((a) => portfolio.actualAccounts.some((b) => b.id === a.actualAccountId)),
+	);
+	let matching = $state(false);
+	let accountNotice = $state.raw<{ text: string; failed?: boolean; added?: string[] } | null>(null);
+
+	async function matchAccounts() {
+		const added = await updateAccounts();
+		accountNotice = {
+			text: `Updated ${added.length} ${added.length === 1 ? "account" : "accounts"} to the portfolio's value.`,
+			added,
+		};
+	}
+
+	/** Asks first for the bank or broker of accounts without one, as it's the payee. */
+	async function startMatching() {
+		matching = true;
+		accountNotice = null;
+		try {
+			const gaps = await readGaps();
+			const unnamed = gaps.map(({ account }) => account).filter((a) => !a.provider.trim());
+			if (!gaps.length) {
+				accountNotice = { text: "The linked accounts already match the portfolio." };
+			} else if (unnamed.length) {
+				dialog = { kind: "payees", accounts: unnamed };
+			} else {
+				await matchAccounts();
+			}
+		} catch (err) {
+			log.error("failed to update accounts", err);
+			accountNotice = { text: "Couldn't update the accounts. Try again.", failed: true };
+		} finally {
+			matching = false;
+		}
+	}
+
+	async function undoMatching(added: string[]) {
+		matching = true;
+		try {
+			await removeUpdates(added);
+			accountNotice = { text: "The update was undone." };
+		} catch (err) {
+			log.error("failed to undo the update", err);
+			accountNotice = { text: "Couldn't undo the update. Try again.", failed: true, added };
+		} finally {
+			matching = false;
+		}
+	}
+
 	function show(next: Tab) {
 		portfolio.tab = next;
 		portfolio.assetId = null;
+		accountNotice = null;
 	}
 
 	const rowActions = {
@@ -144,6 +201,11 @@
 					<RefreshCw size={14} />{updating ? "Updating…" : "Update prices"}
 				</button>
 			{/if}
+			{#if tab === "accounts" && canUpdateAccounts}
+				<button type="button" class="abt-btn" disabled={matching} onclick={startMatching}>
+					<Scale size={14} />{matching ? "Updating…" : "Update Accounts"}
+				</button>
+			{/if}
 			{#if tab === "accounts"}
 				<button
 					type="button"
@@ -177,6 +239,20 @@
 			{/if}
 			{#if priceNotice}
 				<p role="status">{priceNotice}</p>
+			{/if}
+			{#if accountNotice}
+				{@const { text, failed, added } = accountNotice}
+				<p class:problem={failed} role={failed ? "alert" : "status"}>
+					{text}
+					{#if added?.length}
+						<button
+							type="button"
+							class="abt-btn abt-btn--sm"
+							disabled={matching}
+							onclick={() => undoMatching(added)}>Undo</button
+						>
+					{/if}
+				</p>
 			{/if}
 			{#if oversold().length}
 				<p class="problem" role="alert">
@@ -269,6 +345,8 @@
 		assetId={dialog.assetId}
 		onClose={close}
 	/>
+{:else if dialog?.kind === "payees"}
+	<MissingPayeesDialog accounts={dialog.accounts} onSaved={matchAccounts} onClose={close} />
 {:else if dialog?.kind === "import"}
 	<ImportDialog plan={dialog.plan} onClose={close} />
 {:else if dialog?.kind === "confirm"}

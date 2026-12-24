@@ -1,4 +1,14 @@
-import type { Allocation, Asset, Holding, Position, PricePoint, Sale, Transaction } from "./types";
+import type {
+	Allocation,
+	Asset,
+	Holding,
+	PortfolioAccount,
+	PortfolioData,
+	Position,
+	PricePoint,
+	Sale,
+	Transaction,
+} from "./types";
 
 /** The owner of units nobody was assigned. */
 export const UNASSIGNED = "";
@@ -182,6 +192,59 @@ export function totals(list: Holding[]): { value: number; cost: number; result: 
 	const value = sum(list.map((h) => h.value));
 	const cost = sum(list.map((h) => h.cost));
 	return { value, cost, result: value - cost };
+}
+
+/**
+ * What isn't invested in an account now, in the portfolio currency: its starting cash, what was
+ * added to it in Actual after that day (`flow`), minus purchases and plus sales. Null when it
+ * isn't tracked. Below zero when a purchase is recorded but the money for it isn't yet.
+ */
+export function cashNow(
+	account: PortfolioAccount,
+	transactions: Transaction[],
+	flow: number,
+): number | null {
+	const { cash } = account;
+	if (!cash) {
+		return null;
+	}
+	const traded = transactions
+		.filter((tx) => tx.accountId === account.id && tx.date > cash.date)
+		.map((tx) => (tx.side === "sell" ? 1 : -1) * netTotal(tx) * tx.rate);
+	return cash.amount + flow + sum(traded);
+}
+
+export interface BalanceGap {
+	/** The portfolio's account, and the one in Actual it's linked to. */
+	account: PortfolioAccount;
+	actualAccountId: string;
+	/** What its balance needs to equal the value and tracked cash, in the budget's minor units. */
+	amount: number;
+}
+
+/**
+ * The linked accounts in Actual whose balance isn't the portfolio's value for all owners, with the
+ * cash that's tracked. One without trades or cash is left out: its value isn't zero, it's just not
+ * known yet.
+ */
+export function balanceGaps(
+	{ accounts, assets, transactions }: Pick<PortfolioData, "accounts" | "assets" | "transactions">,
+	actualAccounts: { id: string; closed: boolean; balance: number; cashFlow: number }[],
+	scale: number,
+): BalanceGap[] {
+	const { positions } = replay(transactions);
+	return accounts.flatMap((account) => {
+		const actual = actualAccounts.find((a) => a.id === account.actualAccountId);
+		const used = account.cash || transactions.some((tx) => tx.accountId === account.id);
+		if (!actual || actual.closed || !used) {
+			return [];
+		}
+		const cash = cashNow(account, transactions, actual.cashFlow / scale) ?? 0;
+		const own = positions.filter((position) => position.accountId === account.id);
+		const amount =
+			Math.round((totals(holdings(own, assets)).value + cash) * scale) - actual.balance;
+		return amount ? [{ account, actualAccountId: actual.id, amount }] : [];
+	});
 }
 
 /** A result as a share of what it cost, or null when nothing was paid. */

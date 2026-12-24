@@ -16,12 +16,15 @@ export interface Profile {
 export interface PortfolioAccount {
 	id: string;
 	name: string;
+	/** The bank or broker, which is also the payee of what Update Accounts adds. */
 	provider: string;
 	reference: string;
 	/** Who new transactions in it are assigned to. */
 	ownerId: string | null;
-	/** The account in Actual it's compared with; nothing is ever written to that account. */
+	/** The account in Actual it's compared with, and that Update Accounts brings in line. */
 	actualAccountId: string | null;
+	/** What wasn't invested at the end of `date`, to follow it from; null when it isn't tracked. */
+	cash: { amount: number; date: string } | null;
 	archived: boolean;
 }
 

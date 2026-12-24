@@ -119,6 +119,64 @@ test("a shared transaction divides its costs by units", () => {
 	assert.equal(calc.scopeToOwners(shared, new Set(["cas"])), null);
 });
 
+test("a linked balance is short of the portfolio's value, in cents", () => {
+	const accounts = [
+		{ id: "broker", actualAccountId: "a" },
+		{ id: "sold", actualAccountId: "b" },
+		{ id: "unused", actualAccountId: "c" },
+		{ id: "unlinked", actualAccountId: null },
+		{ id: "closed", actualAccountId: "d" },
+		{ id: "even", actualAccountId: "e" },
+	];
+	const actual = [
+		{ id: "a", closed: false, balance: 100_000 },
+		{ id: "b", closed: false, balance: 2_500 },
+		{ id: "c", closed: false, balance: 5_000 },
+		{ id: "d", closed: true, balance: 0 },
+		{ id: "e", closed: false, balance: 150_000 },
+	];
+	const transactions = [
+		tx({ quantity: 3.33333 }),
+		// Everyone's units count, whoever is in view.
+		tx({ quantity: 1, allocations: [{ ownerId: "ann", quantity: 1 }] }),
+		tx({ accountId: "sold" }),
+		tx({ accountId: "sold", side: "sell", date: "2026-02-01" }),
+		tx({ accountId: "unlinked" }),
+		tx({ accountId: "closed" }),
+		tx({ accountId: "even" }),
+	];
+	const gaps = calc.balanceGaps({ accounts, assets: [asset], transactions }, actual, 100);
+	assert.deepEqual(gaps, [
+		{ account: accounts[0], actualAccountId: "a", amount: 65_000 - 100_000 },
+		{ account: accounts[1], actualAccountId: "b", amount: -2_500 },
+	]);
+});
+
+test("cash follows deposits, purchases and sales from the day after it's set", () => {
+	const account = { id: "broker", actualAccountId: "a", cash: { amount: 50, date: "2026-02-01" } };
+	const costs = { brokerage: 5, tax: 3, other: 2, otherLabel: "" };
+	const transactions = [
+		// Already in the starting amount: on that day or before it.
+		tx({ date: "2026-01-15" }),
+		tx({ date: "2026-02-01" }),
+		tx({ date: "2026-02-02", quantity: 8, costs }),
+		tx({ date: "2026-03-01", side: "sell", quantity: 2, rate: 0.9, costs }),
+		tx({ date: "2026-03-01", accountId: "other" }),
+	];
+	close(calc.cashNow(account, transactions, 1000), 50 + 1000 - 810 + 190 * 0.9);
+	assert.equal(calc.cashNow({ ...account, cash: null }, transactions, 1000), null);
+
+	// 26 units at 150, and the cash.
+	const actual = [{ id: "a", closed: false, balance: 400_000, cashFlow: 100_000 }];
+	const gap = (accounts, trades) =>
+		calc
+			.balanceGaps({ accounts, assets: [asset], transactions: trades }, actual, 100)
+			.map(({ amount }) => amount);
+	assert.deepEqual(gap([account], transactions), [390_000 + 41_100 - 400_000]);
+	// Cash alone is enough to know what an account is worth.
+	assert.deepEqual(gap([account], []), [105_000 - 400_000]);
+});
+
 test("yearly growth needs a year of prices", () => {
 	close(
 		calc
@@ -168,8 +226,19 @@ test("reads records, skipping emptied, malformed and foreign rows", () => {
 		"abt-portfolio:tx:empty": '{"quantity":0,"date":"2026-01-01"}',
 		"abt-portfolio:tx:ok": '{"quantity":2,"date":"2026-01-01","side":"sell"}',
 		"abt-portfolio:constructor:z": "{}",
+		"abt-portfolio:account:c": '{"name":"Broker","cash":{"amount":12.5,"date":"2026-01-01"}}',
+		"abt-portfolio:account:d": '{"name":"Old"}',
+		"abt-portfolio:account:e": '{"name":"Odd","cash":{"amount":"5","date":"soon"}}',
 		"abt:graph-view": "true",
 	});
+	assert.deepEqual(
+		data.accounts.map((a) => [a.name, a.cash]),
+		[
+			["Broker", { amount: 12.5, date: "2026-01-01" }],
+			["Odd", null],
+			["Old", null],
+		],
+	);
 	assert.equal(data.currency, "EUR");
 	assert.equal(data.owners.length, 1);
 	assert.deepEqual(

@@ -460,6 +460,7 @@ export function planImport(files: ParsedFile[], data: PortfolioData, context: Co
 			reference: "",
 			ownerId: null,
 			actualAccountId: actual?.id ?? null,
+			cash: null,
 			archived: false,
 		};
 		accounts.push(account);

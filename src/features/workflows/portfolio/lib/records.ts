@@ -40,6 +40,15 @@ const amount = (value: unknown): number =>
 	typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0;
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
+const isDate = (value: unknown): boolean => /^\d{4}-\d{2}-\d{2}$/.test(text(value));
+
+function startingCash(value: unknown): PortfolioAccount["cash"] {
+	const raw = (value ?? {}) as Raw;
+	return typeof raw.amount === "number" && isDate(raw.date)
+		? { amount: amount(raw.amount), date: text(raw.date) }
+		: null;
+}
+
 // Synced data can come from another version of ABT, so every field is checked. Null drops a record.
 const parsers: { [K in Kind]: (id: string, raw: Raw) => Records[K] | null } = {
 	owner: (id, raw) => ({ id, name: text(raw.name) }),
@@ -55,6 +64,7 @@ const parsers: { [K in Kind]: (id: string, raw: Raw) => Records[K] | null } = {
 		reference: text(raw.reference),
 		ownerId: textOrNull(raw.ownerId),
 		actualAccountId: textOrNull(raw.actualAccountId),
+		cash: startingCash(raw.cash),
 		archived: raw.archived === true,
 	}),
 	asset: (id, raw) => ({
@@ -74,7 +84,7 @@ const parsers: { [K in Kind]: (id: string, raw: Raw) => Records[K] | null } = {
 	tx: (id, raw) => {
 		const costs = (raw.costs && typeof raw.costs === "object" ? raw.costs : {}) as Raw;
 		const quantity = amount(raw.quantity);
-		if (!quantity || !/^\d{4}-\d{2}-\d{2}$/.test(text(raw.date))) {
+		if (!quantity || !isDate(raw.date)) {
 			return null;
 		}
 		return {

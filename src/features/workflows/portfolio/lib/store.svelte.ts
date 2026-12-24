@@ -1,8 +1,10 @@
-import { calculate, query, send } from "@lib/actual/actual-api";
+import { calculate, query, refetchTransactions, send } from "@lib/actual/actual-api";
 import { getCurrencyCode, loadCurrency } from "@lib/format/currency";
 import { readInsurance } from "@features/workflows/insurance/lib/records";
+import { isoDate } from "@lib/format/months";
+import { numberPrefs } from "@lib/format/number-format.svelte";
 import { createLogger } from "@lib/logger";
-import { UNASSIGNED, replay } from "./calculations";
+import { UNASSIGNED, balanceGaps, replay, type BalanceGap } from "./calculations";
 import { exchangeRate, latestPrice } from "./market";
 import type { ImportPlan } from "./csv";
 import {
@@ -33,7 +35,12 @@ export interface ActualAccount {
 	closed: boolean;
 	/** In the budget's minor units. */
 	balance: number;
+	/** What was added since its cash is tracked, without Update Accounts' own; also in minor units. */
+	cashFlow: number;
 }
+
+/** The note on what Update Accounts adds, which also tells it apart from money coming in or out. */
+const UPDATE_NOTE = "Portfolio update";
 
 export type Tab = "overview" | "assets" | "accounts" | "transactions";
 
@@ -59,6 +66,9 @@ export const oversold = () => ledger.oversold;
 export function baseCurrency(): string {
 	return portfolio.data.currency ?? (getCurrencyCode() || "EUR");
 }
+
+/** Whether values and Actual's balances are in one currency, so subtracting them means something. */
+export const comparable = () => !getCurrencyCode() || getCurrencyCode() === baseCurrency();
 
 /** The owners in view, or null for everyone. */
 export function ownersInView(): Set<string> | null {
@@ -90,22 +100,24 @@ let writes = 0;
 async function loadActualAccounts(): Promise<ActualAccount[]> {
 	const rows = await query("accounts", { select: ["id", "name", "closed"] });
 	// Only linked accounts show a balance, so only those are added up.
-	const linked = new Set(portfolio.data.accounts.map((account) => account.actualAccountId));
+	const linked = new Map(portfolio.data.accounts.map((a) => [a.actualAccountId, a]));
 	return Promise.all(
-		rows.map(async ({ id, name, closed }) => ({
-			id,
-			name,
-			closed,
-			balance: linked.has(id)
-				? ((await calculate(
-						"transactions",
-						{ $sum: "$amount" },
-						{ filter: { account: id }, options: { splits: "none" } },
-					)) ?? 0)
-				: 0,
-		})),
+		rows.map(async ({ id, name, closed }) => {
+			const cash = linked.get(id)?.cash;
+			const since = cash && { account: id, date: { $gt: cash.date } };
+			const [balance, added, updates] = await Promise.all([
+				linked.has(id) ? sumOf({ account: id }) : 0,
+				since ? sumOf(since) : 0,
+				since ? sumOf({ ...since, notes: UPDATE_NOTE }) : 0,
+			]);
+			return { id, name, closed, balance, cashFlow: added - updates };
+		}),
 	);
 }
+
+const sumOf = async (filter: Record<string, unknown>): Promise<number> =>
+	(await calculate("transactions", { $sum: "$amount" }, { filter, options: { splits: "none" } })) ??
+	0;
 
 /** Linked accounts go by their name in Actual; the saved one is for when that account is gone. */
 function withActualNames(data: PortfolioData): PortfolioData {
@@ -285,4 +297,82 @@ export async function updatePrices(): Promise<PriceUpdate> {
 		failed,
 		manual: active.length - priced.length,
 	};
+}
+
+/** What Update Accounts would add, from balances read now rather than when the page opened. */
+export async function readGaps(): Promise<BalanceGap[]> {
+	portfolio.actualAccounts = await loadActualAccounts();
+	return comparable()
+		? balanceGaps(portfolio.data, portfolio.actualAccounts, numberPrefs.scale)
+		: [];
+}
+
+/** Finds the payees with these names, adding to Actual the ones it doesn't have. */
+async function payeeIds(names: string[]): Promise<Map<string, string>> {
+	const payees = await query("payees", { select: ["id", "name", "transfer_acct"] });
+	// Not the ones Actual keeps for transfers: those would add a transaction to another account too.
+	const known = new Map(
+		payees.filter((p) => p.name && !p.transfer_acct).map((p) => [p.name.toLowerCase(), p.id]),
+	);
+	for (const name of names) {
+		if (!known.has(name.toLowerCase())) {
+			known.set(name.toLowerCase(), await send<string>("payee-create", { name }));
+		}
+	}
+	return known;
+}
+
+/** Saves the bank or broker of accounts that had none, by the account's id. */
+export async function saveProviders(providers: Record<string, string>): Promise<void> {
+	try {
+		for (const account of portfolio.data.accounts) {
+			const provider = providers[account.id]?.trim();
+			if (provider) {
+				await write(recordKey("account", account.id), { ...$state.snapshot(account), provider });
+			}
+		}
+	} finally {
+		await load();
+	}
+}
+
+/** Adds a transaction to each account in Actual that's off, and returns their ids. */
+export async function updateAccounts(): Promise<string[]> {
+	const gaps = await readGaps();
+	const names = gaps.map(({ account }) => account.provider.trim());
+	if (names.includes("")) {
+		throw new Error("An account has no bank or broker to use as the payee");
+	}
+	const payees = await payeeIds(names);
+	const added = await Promise.all(
+		gaps.map(async ({ account, actualAccountId, amount }) => {
+			const transaction = {
+				id: newId(),
+				account: actualAccountId,
+				date: isoDate(),
+				amount,
+				payee: payees.get(account.provider.trim().toLowerCase()),
+				notes: UPDATE_NOTE,
+				cleared: true,
+			};
+			// Rules may only choose the stream: any other change would leave the balance off again.
+			const { category } = await send<{ category?: string | null }>("rules-run", { transaction });
+			return { ...transaction, category: category ?? null };
+		}),
+	);
+	if (added.length) {
+		// In one go, so it's also undone in one go.
+		await writeTransactions({ added });
+	}
+	return added.map(({ id }) => id);
+}
+
+/** Takes back what Update Accounts added, whatever was changed since. */
+export const removeUpdates = (ids: string[]): Promise<void> =>
+	writeTransactions({ deleted: ids.map((id) => ({ id })) });
+
+async function writeTransactions(changes: Record<string, unknown[]>): Promise<void> {
+	await send("transactions-batch-update", changes);
+	await refetchTransactions().catch(() => false);
+	await refreshActualAccounts();
 }

@@ -1,11 +1,12 @@
 <script lang="ts">
-	import { fmtAmount, getCurrencyCode, fmtMoney } from "@lib/format/currency";
+	import { fmtAmount, fmtMoney } from "@lib/format/currency";
 	import { numberPrefs } from "@lib/format/number-format.svelte";
 	import { createLogger } from "@lib/logger";
 	import { Archive, ArchiveRestore, Pencil, Trash2 } from "@lucide/svelte";
-	import { holdings, totals } from "../lib/calculations";
+	import { cashNow, holdings, totals } from "../lib/calculations";
 	import {
 		baseCurrency,
+		comparable,
 		ownerName,
 		ownersInView,
 		portfolio,
@@ -22,15 +23,22 @@
 	const {
 		onEdit,
 		onDelete,
-	}: { onEdit: (a: PortfolioAccount) => void; onDelete: (a: PortfolioAccount) => void } = $props();
+	}: {
+		onEdit: (a: PortfolioAccount) => void;
+		onDelete: (a: PortfolioAccount) => void;
+	} = $props();
 
-	type Key = "name" | "positions" | "value" | "result" | "actual" | "difference";
+	type Key = "name" | "positions" | "value" | "result" | "cash" | "actual" | "difference";
 	const linked = $derived(portfolio.data.accounts.some((a) => a.actualAccountId));
+	/** Shown before any cash is tracked too, so there's a place to start from. */
+	const showCash = $derived(linked && comparable());
+	const tracked = $derived(showCash && portfolio.data.accounts.some((a) => a.cash));
 	const columns = $derived<Column<Key>[]>([
 		{ key: "name", label: "Account" },
 		{ key: "positions", label: "Assets held", num: true },
 		{ key: "value", label: "Value", num: true },
 		{ key: "result", label: "Result", num: true },
+		...(showCash ? [{ key: "cash" as const, label: "Cash", num: true }] : []),
 		...(linked
 			? [
 					{ key: "actual" as const, label: "Balance in Actual", num: true },
@@ -39,20 +47,23 @@
 			: []),
 	]);
 	const base = $derived(baseCurrency());
-	// Subtracting only means something when both are in one currency.
-	const comparable = $derived(!getCurrencyCode() || getCurrencyCode() === base);
 
 	const rows = $derived(
 		portfolio.data.accounts
 			.map((account) => {
 				const own = positions().filter((p) => p.accountId === account.id);
+				const actual = portfolio.actualAccounts.find((a) => a.id === account.actualAccountId);
 				return {
 					account,
 					shown: holdings(own, portfolio.data.assets, ownersInView()),
 					// Actual knows no owners, so its balance is compared with everyone's value.
 					everyone: totals(holdings(own, portfolio.data.assets)).value,
 					used: portfolio.data.transactions.some((tx) => tx.accountId === account.id),
-					actual: portfolio.actualAccounts.find((a) => a.id === account.actualAccountId),
+					actual,
+					cash:
+						actual && comparable()
+							? cashNow(account, portfolio.data.transactions, actual.cashFlow / numberPrefs.scale)
+							: null,
 				};
 			})
 			.sort((a, b) => Number(a.account.archived) - Number(b.account.archived)),
@@ -60,20 +71,25 @@
 	const sums = $derived({
 		...totals(rows.flatMap((row) => row.shown)),
 		assets: new Set(rows.flatMap((row) => row.shown.map((h) => h.assetId))).size,
+		cash: rows.reduce((total, { cash }) => total + (cash ?? 0), 0),
 		actual: rows.reduce((total, { actual }) => total + (actual?.balance ?? 0), 0),
 		difference: rows.reduce((total, row) => total + (differenceOf(row) ?? 0), 0),
 	});
 	let failed = $state(false);
 
-	/** The portfolio's value minus the linked balance, where the two can be compared. */
+	/** The portfolio's value and tracked cash minus the linked balance, where the two can be compared. */
 	function differenceOf({
 		everyone,
+		cash,
 		actual,
 	}: {
 		everyone: number;
+		cash: number | null;
 		actual?: ActualAccount;
 	}): number | null {
-		return actual && comparable ? everyone - actual.balance / numberPrefs.scale : null;
+		return actual && comparable()
+			? everyone + (cash ?? 0) - actual.balance / numberPrefs.scale
+			: null;
 	}
 
 	async function toggleArchived(account: PortfolioAccount) {
@@ -93,7 +109,7 @@
 	{/if}
 	<Table {columns} label="Accounts" actions>
 		{#each rows as row (row.account.id)}
-			{@const { account, shown, used, actual } = row}
+			{@const { account, shown, used, actual, cash } = row}
 			{@const own = totals(shown)}
 			{@const difference = differenceOf(row)}
 			<tr>
@@ -113,6 +129,17 @@
 				<td class="num">{shown.length}</td>
 				<td class="num"><span class="abt-privacy-number">{fmtAmount(own.value, base)}</span></td>
 				<td class="num"><Result result={own.result} cost={own.cost} currency={base} /></td>
+				{#if showCash}
+					<td class="num">
+						{#if cash !== null}
+							<span class="abt-privacy-number">{fmtAmount(cash, base)}</span>
+						{:else if actual}
+							<button type="button" class="abt-btn abt-btn--sm" onclick={() => onEdit(account)}
+								>Set cash</button
+							>
+						{/if}
+					</td>
+				{/if}
 				{#if linked}
 					<td class="num">
 						{#if actual}
@@ -162,10 +189,16 @@
 				<td class="num">{sums.assets}</td>
 				<td class="num"><span class="abt-privacy-number">{fmtAmount(sums.value, base)}</span></td>
 				<td class="num"><Result result={sums.result} cost={sums.cost} currency={base} /></td>
+				{#if showCash}
+					<td class="num"
+						>{#if tracked}<span class="abt-privacy-number">{fmtAmount(sums.cash, base)}</span
+							>{/if}</td
+					>
+				{/if}
 				{#if linked}
 					<td class="num"><span class="abt-privacy-number">{fmtMoney(sums.actual)}</span></td>
 					<td class="num">
-						{#if comparable}<Result result={sums.difference} currency={base} />{/if}
+						{#if comparable()}<Result result={sums.difference} currency={base} />{/if}
 					</td>
 				{/if}
 				<td></td>
@@ -174,8 +207,13 @@
 	</Table>
 	{#if linked}
 		<p>
-			The difference is the portfolio's value for all owners minus the balance in Actual. Cash you
-			haven't invested isn't part of the portfolio, so it shows up here.
+			The difference is the portfolio's value for all owners{tracked ? ", plus cash," : ""} minus the
+			balance in Actual.
+			{#if comparable()}
+				Update Accounts adds it to the balance, with each account's bank or broker as the payee.
+				Cash you haven't invested only counts for accounts with a starting cash, which Set cash
+				adds. It then follows Actual's transactions and your purchases and sales.
+			{/if}
 		</p>
 	{/if}
 </div>
