@@ -1,6 +1,6 @@
 import type { ActualTable, SendMethodMap, TableName } from "@lib/types/actual-schema";
 import { timeRequest } from "@lib/dom/watch-timing";
-import { BUDGET_LINK } from "@lib/actual-dom";
+import { OPEN_BUDGET } from "@lib/actual-dom";
 
 let reqId = 0;
 
@@ -403,13 +403,13 @@ export function markMenuKeys(): void {
 let budgetReadyPromise: Promise<void> | null = null;
 
 /**
- * Resolves once a budget is open (detected via the sidebar's `/budget` link),
+ * Resolves once a budget is open (see OPEN_BUDGET),
  * since `query`/`send` calls made before then have nothing to act on.
  * `query` and `send` already await this internally — most callers won't need
  * to call it directly.
  */
 export function waitForBudget(): Promise<void> {
-	if (document.querySelector(BUDGET_LINK)) {
+	if (document.querySelector(OPEN_BUDGET)) {
 		return Promise.resolve();
 	}
 	if (budgetReadyPromise) {
@@ -417,7 +417,7 @@ export function waitForBudget(): Promise<void> {
 	}
 	budgetReadyPromise = new Promise((resolve) => {
 		const obs = new MutationObserver(() => {
-			if (document.querySelector(BUDGET_LINK)) {
+			if (document.querySelector(OPEN_BUDGET)) {
 				obs.disconnect();
 				budgetReadyPromise = null;
 				resolve();

@@ -56,6 +56,7 @@ import { budgetViewOptions } from "./workflows/budget-view-options";
 import { categoryTemplateInsights } from "./workflows/category-template-insights";
 import { incomeBreakdown } from "./workflows/income-breakdown";
 import { keyboardShortcuts } from "./workflows/keyboard-shortcuts";
+import { accountDetails } from "./workflows/account-details";
 import { loanPayoff } from "./workflows/loan-payoff";
 import { modernReconcile } from "./workflows/reconcile";
 import { scheduledDateOrder } from "./workflows/scheduled-date-order";
@@ -192,6 +193,7 @@ export const scriptSections: SettingsSection[] = [
 			{
 				label: null,
 				items: [
+					accountDetails,
 					alternatingTransactionRows,
 					rowStatus,
 					scheduledDateOrder,
