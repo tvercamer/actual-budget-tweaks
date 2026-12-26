@@ -45,6 +45,7 @@ import { rowStatus } from "./readability/row-status";
 import { quietCategoryIcons } from "./readability/quiet-category-icons";
 import { showDailyAvailable } from "./readability/show-daily-available";
 import { tagStyling } from "./readability/tag-styling";
+import { tagsColumn } from "./readability/tags-column";
 import { themeSelector } from "./theme/theme";
 import { themeLoader } from "./theme/theme-loader";
 import type { CoreSetting, Setting } from "./types";
@@ -195,6 +196,7 @@ export const scriptSections: SettingsSection[] = [
 					rowStatus,
 					scheduledDateOrder,
 					tagStyling,
+					tagsColumn,
 					resizableTransactionColumns,
 					showDailyAvailable,
 				],

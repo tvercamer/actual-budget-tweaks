@@ -119,6 +119,8 @@ export const DATE_CELL = byTestId("date");
 export const ACCOUNT_CELL = byTestId("account");
 export const PAYEE_CELL = byTestId("payee");
 export const NOTES_CELL = byTestId("notes");
+/** Not Actual's: the cell our tags column adds after each notes cell. */
+export const TAGS_CELL = byTestId("tags");
 /** A transaction's category cell ("Categorize" when it has none). */
 export const CATEGORY_CELL = byTestId("category");
 /** A row in a category dropdown, named "<category name>-category-item". */

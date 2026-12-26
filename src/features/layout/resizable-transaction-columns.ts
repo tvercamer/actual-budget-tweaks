@@ -21,13 +21,23 @@ import {
 	ROW,
 	SELECT_CELL,
 	TABLE,
+	TAGS_CELL,
 	TRANSACTION_HEADER,
 	TRANSACTION_TABLE,
 	byTestId,
 } from "@lib/actual-dom";
 
 type HeaderColumn =
-	"date" | "account" | "payee" | "notes" | "group" | "category" | "payment" | "deposit" | "balance";
+	| "date"
+	| "account"
+	| "payee"
+	| "notes"
+	| "tags"
+	| "group"
+	| "category"
+	| "payment"
+	| "deposit"
+	| "balance";
 type ResizableColumn = Exclude<HeaderColumn, "date">;
 type AmountColumn = "payment" | "deposit" | "balance";
 type StoredWidths = Partial<Record<HeaderColumn, number>>;
@@ -46,6 +56,7 @@ const HEADER_COLUMNS: HeaderColumn[] = [
 	"account",
 	"payee",
 	"notes",
+	"tags",
 	"group",
 	"category",
 	"payment",
@@ -56,6 +67,7 @@ const RESIZABLE_COLUMNS = new Set<string>([
 	"account",
 	"payee",
 	"notes",
+	"tags",
 	"group",
 	"category",
 	"payment",
@@ -77,6 +89,7 @@ const FLEX_DEFAULT_COLUMNS = new Set<HeaderColumn>([
 	"account",
 	"payee",
 	"notes",
+	"tags",
 	"group",
 	"category",
 ]);
@@ -552,6 +565,7 @@ export const resizableTransactionColumns = defineSetting({
 			:root[${ROOT_TOGGLE_ATTR}="on"] ${ACCOUNT_CELL},
 			:root[${ROOT_TOGGLE_ATTR}="on"] ${PAYEE_CELL},
 			:root[${ROOT_TOGGLE_ATTR}="on"] ${NOTES_CELL},
+			:root[${ROOT_TOGGLE_ATTR}="on"] ${TAGS_CELL},
 			:root[${ROOT_TOGGLE_ATTR}="on"] ${GROUP_CELL},
 			:root[${ROOT_TOGGLE_ATTR}="on"] ${CATEGORY_CELL},
 			:root[${ROOT_TOGGLE_ATTR}="on"] ${PAYMENT_CELL},
@@ -600,6 +614,12 @@ export const resizableTransactionColumns = defineSetting({
 				min-width: var(--abt-col-notes-min, 80px) !important;
 				max-width: var(--abt-col-notes-max, none) !important;
 				flex: var(--abt-col-notes-flex, 1 1 0px) !important;
+			}
+			:root[${ROOT_TOGGLE_ATTR}="on"] ${TAGS_CELL} {
+				width: var(--abt-col-tags, auto) !important;
+				min-width: var(--abt-col-tags-min, 80px) !important;
+				max-width: var(--abt-col-tags-max, none) !important;
+				flex: var(--abt-col-tags-flex, 1 1 0px) !important;
 			}
 			:root[${ROOT_TOGGLE_ATTR}="on"] ${GROUP_CELL} {
 				width: var(--abt-col-group, auto) !important;
