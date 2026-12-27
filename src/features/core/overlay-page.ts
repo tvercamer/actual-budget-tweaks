@@ -382,11 +382,18 @@ function retarget(
 export function addNativeNavLink(opts: {
 	attr: string;
 	label: string;
+	/** The start of `label`, for one too long for the narrow links of the mobile menu. */
+	phoneLabel?: string;
 	iconSvg: string;
 	page: Page;
 	open: () => void;
 }): () => void {
+	let stopped = false;
 	const inject = () => {
+		// Switched off between a DOM change and its frame.
+		if (stopped) {
+			return;
+		}
 		const active = String(matchesPage(opts.page));
 		for (const existing of document.querySelectorAll(`[${opts.attr}]`)) {
 			if (existing.getAttribute("data-active") !== active) {
@@ -419,7 +426,15 @@ export function addNativeNavLink(opts: {
 		const mobile = mobileNav?.querySelector<HTMLAnchorElement>(SCHEDULES_LINK);
 		if (mobile?.parentElement && !mobileNav?.querySelector(`[${opts.attr}]`)) {
 			const clone = mobile.cloneNode(true) as HTMLAnchorElement;
-			retarget(clone, opts, Number(mobile.querySelector("svg")?.getAttribute("width")) || 22);
+			const { label, phoneLabel = label } = opts;
+			retarget(
+				clone,
+				{ ...opts, label: phoneLabel },
+				Number(mobile.querySelector("svg")?.getAttribute("width")) || 22,
+			);
+			if (phoneLabel !== label) {
+				clone.setAttribute("aria-label", label);
+			}
 			mobile.parentElement.insertBefore(clone, mobile.nextSibling);
 			mobile.parentElement.setAttribute(MOBILE_GRID_ATTR, "");
 		}
@@ -428,6 +443,7 @@ export function addNativeNavLink(opts: {
 	const unwatch = watchDom(() => requestAnimationFrame(inject));
 	const stopChange = onOverlayChange(inject);
 	return () => {
+		stopped = true;
 		unwatch();
 		stopChange();
 		for (const el of document.querySelectorAll(`[${opts.attr}]`)) {

@@ -8,6 +8,7 @@
 	} from "@features/workflows/enhanced-schedules";
 	import { openInsurance, insurancePage } from "@features/workflows/insurance";
 	import { openPortfolio, portfolioPage } from "@features/workflows/portfolio";
+	import { openReimbursements, reimbursementsPage } from "@features/workflows/reimbursements";
 	import { openCalendar, spendingCalendar } from "@features/workflows/spending-calendar";
 	import type { AccountIconData } from "@lib/account-icons";
 	import { dispatch, navigate } from "@lib/actual/actual-api";
@@ -19,6 +20,7 @@
 	import {
 		CalendarDays,
 		Folder,
+		HandCoins,
 		Network,
 		TrendingUp,
 		PanelLeftClose,
@@ -73,6 +75,7 @@
 	const graphFeatureEnabled = $derived(graphFeature.current);
 	const portfolioFeature = storedValue<boolean>(() => portfolioPage.context);
 	const insuranceFeature = storedValue<boolean>(() => insurancePage.context);
+	const reimbursementsFeature = storedValue<boolean>(() => reimbursementsPage.context);
 	const enhancedSchedulesFeature = storedValue<boolean>(() => enhancedSchedulesPage.context);
 
 	function openTweaks() {
@@ -428,6 +431,18 @@
 			use:tooltip={"Enhanced Schedules"}
 		>
 			<CalendarArrowDown strokeWidth={1.5} />
+		</button>
+	{/if}
+	{#if reimbursementsFeature.current}
+		<button
+			type="button"
+			class="rail-icon"
+			class:active={isActive(Page.Reimbursements)}
+			onclick={openReimbursements}
+			aria-label="Reimbursements"
+			use:tooltip={"Reimbursements"}
+		>
+			<HandCoins strokeWidth={1.5} />
 		</button>
 	{/if}
 	{#if showAccounts}

@@ -7,6 +7,7 @@
 	} from "@features/workflows/enhanced-schedules";
 	import { openInsurance, insurancePage } from "@features/workflows/insurance";
 	import { openPortfolio, portfolioPage } from "@features/workflows/portfolio";
+	import { openReimbursements, reimbursementsPage } from "@features/workflows/reimbursements";
 	import { openCalendar, spendingCalendar } from "@features/workflows/spending-calendar";
 	import { navigate } from "@lib/actual/actual-api";
 	import { Page, matchesPage, pagePath } from "@lib/actual/pages";
@@ -16,6 +17,7 @@
 		CalendarArrowDown,
 		CalendarDays,
 		ChevronDown,
+		HandCoins,
 		Network,
 		Shield,
 		TrendingUp,
@@ -30,6 +32,7 @@
 	const graphFeatureEnabled = $derived(graphFeature.current);
 	const portfolioFeature = storedValue<boolean>(() => portfolioPage.context);
 	const insuranceFeature = storedValue<boolean>(() => insurancePage.context);
+	const reimbursementsFeature = storedValue<boolean>(() => reimbursementsPage.context);
 	const enhancedSchedulesFeature = storedValue<boolean>(() => enhancedSchedulesPage.context);
 
 	// The spending calendar isn't a real Actual route — it's a DOM overlay this
@@ -151,6 +154,18 @@
 		>
 			<span class="nav-icon"><CalendarArrowDown strokeWidth={1.5} /></span>
 			<span class="nav-label">Enhanced Schedules</span>
+		</button>
+	{/if}
+
+	{#if reimbursementsFeature.current}
+		<button
+			type="button"
+			class="nav-link"
+			class:active={isActive(Page.Reimbursements)}
+			onclick={openReimbursements}
+		>
+			<span class="nav-icon"><HandCoins strokeWidth={1.5} /></span>
+			<span class="nav-label">Reimbursements</span>
 		</button>
 	{/if}
 

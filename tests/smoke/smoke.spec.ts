@@ -538,6 +538,7 @@ test("ABT on every page", async ({ page }) => {
 				["graph-view", "Graph"],
 				["portfolio", "Portfolio"],
 				["insurance", "Insurance"],
+				["reimbursements", "Reimbursements"],
 				["enhanced-schedules", "Enhanced Schedules"],
 				["spending-calendar-enabled", "Calendar"],
 			]) {

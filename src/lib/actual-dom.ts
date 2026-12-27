@@ -37,8 +37,10 @@ export const GRID_ROW = '[role="row"]';
 
 /** The sidebar's Budget link, rendered once a budget is open. */
 export const BUDGET_LINK = 'a[href="/budget"]';
-/** Shown only with a budget open. A phone's account pages have no links, just their list's balance. */
-export const OPEN_BUDGET = `${BUDGET_LINK}, ${byTestId("transactions-balance")}`;
+/** A transaction's own page on a phone. */
+export const TRANSACTION_FORM = byTestId("transaction-form");
+/** Shown only with a budget open. A phone's account and transaction pages have no links to tell by. */
+export const OPEN_BUDGET = `${BUDGET_LINK}, ${byTestId("transactions-balance")}, ${TRANSACTION_FORM}`;
 export const SCHEDULES_LINK = 'a[href="/schedules"]';
 export const SETTINGS_LINK = 'a[href="/settings"]';
 export const PAYEES_LINK = 'a[href="/payees"]';

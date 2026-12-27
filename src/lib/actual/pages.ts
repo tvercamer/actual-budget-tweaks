@@ -17,6 +17,7 @@ export enum Page {
 	Graph = "graph",
 	Portfolio = "portfolio",
 	Insurance = "insurance",
+	Reimbursements = "reimbursements",
 	EnhancedSchedules = "enhanced-schedules",
 }
 
@@ -42,6 +43,7 @@ const OVERLAY_PAGES: readonly Page[] = [
 	Page.Graph,
 	Page.Portfolio,
 	Page.Insurance,
+	Page.Reimbursements,
 	Page.EnhancedSchedules,
 ];
 

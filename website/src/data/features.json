@@ -112,6 +112,18 @@
 				"experimental": true
 			},
 			{
+				"key": "reimbursements",
+				"type": "checkbox",
+				"defaultValue": true,
+				"platform": "all",
+				"label": "Reimbursements",
+				"description": "A page for who owes you money and how much. It closes by itself when their payment comes in.",
+				"icon": "handCoins",
+				"group": null,
+				"writes": "Saves who owes you what in the budget when you add, change or answer something, and adds a payee for someone new. What's paid back is worked out from your transactions, which only change when you choose where to put a repayment.",
+				"experimental": false
+			},
+			{
 				"key": "enhanced-schedules",
 				"type": "checkbox",
 				"defaultValue": false,
@@ -562,6 +574,18 @@
 		"description": null,
 		"items": [
 			{
+				"key": "account-details",
+				"type": "checkbox",
+				"defaultValue": true,
+				"platform": "all",
+				"label": "Account details",
+				"description": "Adds a Details button to each account, to keep its bank, account number, cards and more.",
+				"icon": "wallet",
+				"group": null,
+				"writes": "Saves the details you enter in the budget, where everyone who can open it can read them. Your transactions are never changed.",
+				"experimental": false
+			},
+			{
 				"key": "alternating-transaction-rows",
 				"type": "checkbox",
 				"defaultValue": false,
@@ -607,6 +631,18 @@
 				"icon": "hash",
 				"group": null,
 				"writes": null,
+				"experimental": false
+			},
+			{
+				"key": "tags-column",
+				"type": "checkbox",
+				"defaultValue": true,
+				"platform": "desktop",
+				"label": "Tags column",
+				"description": "Shows #tags in a column of their own, beside Notes.",
+				"icon": "hash",
+				"group": null,
+				"writes": "Adds the tag you type in the column to the transaction's note, or removes one from it.",
 				"experimental": false
 			},
 			{

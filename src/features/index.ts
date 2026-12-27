@@ -68,6 +68,7 @@ import { syncRecap } from "./workflows/sync-recap";
 import { graphView } from "./workflows/graph-view";
 import { enhancedSchedulesPage } from "./workflows/enhanced-schedules";
 import { insurancePage } from "./workflows/insurance";
+import { reimbursementsPage } from "./workflows/reimbursements";
 import { portfolioPage } from "./workflows/portfolio";
 import { ownersSetting } from "./workflows/portfolio/owners";
 import { templatePlan } from "./workflows/template-plan";
@@ -114,6 +115,7 @@ export const scriptSections: SettingsSection[] = [
 					graphView,
 					portfolioPage,
 					insurancePage,
+					reimbursementsPage,
 					enhancedSchedulesPage,
 					loanPayoff,
 				],

@@ -29,6 +29,7 @@
 	} from "@features/workflows/enhanced-schedules";
 	import { openInsurance, insurancePage } from "@features/workflows/insurance";
 	import { openPortfolio, portfolioPage } from "@features/workflows/portfolio";
+	import { openReimbursements, reimbursementsPage } from "@features/workflows/reimbursements";
 	import { themes } from "@lib/design";
 	import { dispatch, navigate, notify, query as queryTable, send } from "@lib/actual/actual-api";
 	import { calculate } from "@lib/calc";
@@ -49,6 +50,7 @@
 		Copy,
 		Eye,
 		EyeOff,
+		HandCoins,
 		Landmark,
 		LayoutGrid,
 		ListChecks,
@@ -374,6 +376,9 @@
 				: []),
 			...(enabled[enhancedSchedulesPage.context.key]
 				? [{ label: "Enhanced Schedules", icon: CalendarArrowDown, run: openEnhancedSchedules }]
+				: []),
+			...(enabled[reimbursementsPage.context.key]
+				? [{ label: "Reimbursements", icon: HandCoins, run: openReimbursements }]
 				: []),
 			{ label: "Tweaks", icon: Wrench, run: () => navigate(TWEAKS_PATH) },
 		];
