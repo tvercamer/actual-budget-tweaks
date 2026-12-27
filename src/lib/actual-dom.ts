@@ -112,6 +112,12 @@ export const TO_BUDGET_CELL = '[data-cellname*="object Object"]';
 export const ACCOUNT_BALANCE_PREFIX = "__global!balance-";
 export const ACCOUNT_BALANCE_CELL = `[data-cellname^="${ACCOUNT_BALANCE_PREFIX}"]`;
 
+/**
+ * An automation's priority, in the window that edits a category's automations. The others there are
+ * amounts; this one's field is followed by a spacer and the Delete button.
+ */
+export const PRIORITY_INPUT = `${byTestId("category-automations-edit-modal")} div:has(+ div:empty + button) > input[type="number"]`;
+
 // ── Accounts and transaction tables ─────────────────────────────────────
 
 export const ACCOUNT_NAME = byTestId("account-name");

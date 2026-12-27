@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { priorityNames } from "@lib/actual/templates/priority-names.svelte";
 	import CategoryIcon from "@lib/components/CategoryIcon.svelte";
 	import type { BudgetMove } from "@lib/actual/budget-moves";
 	import { fmtMoney } from "@lib/format/currency";
@@ -128,7 +129,7 @@
 	<div class="pop__section abt-label">
 		<span>{entry.directives.length === 1 ? "Automation" : "Automations"}</span>
 		{#if sharedPriority != null}
-			<span class="pop__prio">Priority {sharedPriority}</span>
+			<span class="pop__prio">{priorityNames.title(sharedPriority)}</span>
 		{/if}
 	</div>
 	<ul class="pop__list">
@@ -204,7 +205,9 @@
 						</div>
 					{/if}
 					{#if d.priority != null && sharedPriority === undefined}
-						<span class="pop__prio" title="Priority">#{d.priority}</span>
+						<span class="pop__prio" title={priorityNames.title(d.priority)}
+							>{priorityNames.current[d.priority] ?? `#${d.priority}`}</span
+						>
 					{/if}
 				</div>
 			</li>

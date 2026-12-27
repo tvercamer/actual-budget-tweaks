@@ -67,6 +67,7 @@ import { spendingCalendar } from "./workflows/spending-calendar";
 import { syncRecap } from "./workflows/sync-recap";
 import { graphView } from "./workflows/graph-view";
 import { enhancedSchedulesPage } from "./workflows/enhanced-schedules";
+import { priorityNamesSetting } from "./workflows/priority-names";
 import { insurancePage } from "./workflows/insurance";
 import { reimbursementsPage } from "./workflows/reimbursements";
 import { portfolioPage } from "./workflows/portfolio";
@@ -181,7 +182,13 @@ export const scriptSections: SettingsSection[] = [
 			},
 			{
 				label: "Readability",
-				items: [categoryProgress, balancePills, categoryTemplateInsights, groupOverspent],
+				items: [
+					categoryProgress,
+					balancePills,
+					categoryTemplateInsights,
+					priorityNamesSetting,
+					groupOverspent,
+				],
 			},
 			{
 				label: "Categories",

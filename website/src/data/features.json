@@ -520,6 +520,18 @@
 				"experimental": false
 			},
 			{
+				"key": "priority-names",
+				"type": "checkbox",
+				"defaultValue": true,
+				"platform": "all",
+				"label": "Priority names",
+				"description": "Give priorities a name, such as Health for priority 1, in Insights under Priority plan. Choose them by name when you set a goal.",
+				"icon": "flag",
+				"group": "Readability",
+				"writes": "Saves the names in the budget when you change them. Your goals keep their numbers.",
+				"experimental": false
+			},
+			{
 				"key": "group-overspent",
 				"type": "checkbox",
 				"defaultValue": false,

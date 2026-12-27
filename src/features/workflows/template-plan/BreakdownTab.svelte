@@ -4,7 +4,8 @@
 	import Row from "@lib/components/panel/Row.svelte";
 	import Section from "@lib/components/panel/Section.svelte";
 	import { fmtMoney } from "@lib/format/currency";
-	import { priorityKey, priorityLabel } from "@lib/actual/templates/constants";
+	import { priorityKey } from "@lib/actual/templates/constants";
+	import { priorityNames } from "@lib/actual/templates/priority-names.svelte";
 	import type { BreakdownSummary } from "@lib/actual/templates/priority-plan";
 	import { statusBadge, statusTone } from "./status";
 	import { templatePlanState } from "./state.svelte";
@@ -59,7 +60,7 @@
 			{#each summary.tiers as tier (priorityKey(tier.priority))}
 				{@const badge = statusBadge(tier.status)}
 				<Row
-					name={priorityLabel(tier.priority)}
+					name={priorityNames.title(tier.priority)}
 					strong
 					value={formatAllocatedVsRequested(
 						tier.allocatedCents,

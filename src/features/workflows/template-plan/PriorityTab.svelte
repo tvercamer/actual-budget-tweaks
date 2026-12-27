@@ -5,14 +5,22 @@
 	import Section from "@lib/components/panel/Section.svelte";
 	import { fmtMoney } from "@lib/format/currency";
 	import { setValue } from "@lib/store";
-	import { priorityKey, priorityLabel } from "@lib/actual/templates/constants";
+	import NamePriorities from "@features/workflows/priority-names/NamePriorities.svelte";
+	import { priorityKey } from "@lib/actual/templates/constants";
+	import { priorityNames } from "@lib/actual/templates/priority-names.svelte";
 	import { statusFor, type SummaryTier } from "@lib/actual/templates/priority-plan";
+	import { Pencil } from "@lucide/svelte";
 	import { PRIO_COLLAPSE_STORAGE_KEY } from "./constants";
 	import { statusBadge, statusTone } from "./status";
 	import { templatePlanState } from "./state.svelte";
 	import TabSkeleton from "./TabSkeleton.svelte";
 
 	const data = $derived(templatePlanState.priorityData);
+
+	let naming = $state(false);
+	const priorities = $derived(
+		(data?.tiers ?? []).map((tier) => tier.priority).filter((p) => p != null),
+	);
 
 	function isTierCollapsed(tier: SummaryTier): boolean {
 		const override = templatePlanState.prioCollapseOverrides[priorityKey(tier.priority)];
@@ -36,7 +44,7 @@
 	function rowMeta(row: SummaryTier["rows"][number], tier: SummaryTier): string | null {
 		const otherPriorities = row.priorities.filter((p) => p !== tier.priority && p != null);
 		if (otherPriorities.length > 0) {
-			return `also @ ${otherPriorities.join(", ")}`;
+			return `also @ ${otherPriorities.map((p) => priorityNames.short(p!)).join(", ")}`;
 		}
 		if (row.source === "goal-cell") {
 			return "goal-cell estimate";
@@ -87,15 +95,15 @@
 			{@const watermarkTier = data.tiers.find((t) => t.priority === data.watermark)}
 			{@const fundedThrough =
 				data.highestFundedPriority != null
-					? `Funded through priority ${data.highestFundedPriority}. `
+					? `Funded through ${priorityNames.inText(data.highestFundedPriority)}. `
 					: ""}
 			{#if watermarkTier?.status === "partial"}
 				<Callout tone="warning">
-					{fundedThrough}{priorityLabel(data.watermark)} partially allocated.
+					{fundedThrough}{priorityNames.title(data.watermark)} partially allocated.
 				</Callout>
 			{:else}
 				<Callout tone="negative">
-					{fundedThrough}{priorityLabel(data.watermark)}+ unfunded.
+					{fundedThrough}{priorityNames.title(data.watermark)} and later unfunded.
 				</Callout>
 			{/if}
 		{/if}
@@ -116,11 +124,23 @@
 		</Callout>
 	</Section>
 
+	{#if priorityNames.enabled}
+		<div class="abt-prio-names">
+			<button
+				type="button"
+				class="abt-btn abt-btn--sm abt-btn--ghost"
+				onclick={() => (naming = true)}
+			>
+				<Pencil size={12} /> Name priorities
+			</button>
+		</div>
+	{/if}
+
 	{#if data.tiers && data.tiers.length > 0}
 		{#each data.tiers as tier (priorityKey(tier.priority))}
 			{@const badge = statusBadge(tier.status)}
 			<Section
-				title={priorityLabel(tier.priority)}
+				title={priorityNames.title(tier.priority)}
 				open={!isTierCollapsed(tier)}
 				onToggle={(open) => setTierOpen(tier, open)}
 				count={`${tier.rows.length} cat${tier.rows.length === 1 ? "" : "s"}`}
@@ -145,3 +165,15 @@
 		{/each}
 	{/if}
 {/if}
+
+{#if naming}
+	<NamePriorities used={priorities} onClose={() => (naming = false)} />
+{/if}
+
+<style>
+	.abt-prio-names {
+		display: flex;
+		justify-content: flex-end;
+		padding: var(--abt-space-3) var(--abt-space-4) 0;
+	}
+</style>
