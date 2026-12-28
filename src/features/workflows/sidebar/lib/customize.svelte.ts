@@ -1,6 +1,6 @@
 import type { Shortcut } from "@features/appearance/sidebar-shortcuts/types";
 
-type CustomizePane = "main" | "add-shortcut" | "groups";
+type CustomizePane = "main" | "add-shortcut" | "groups" | "pages";
 
 /** The live sidebar's edit mode, with the Customize panel open beside it. */
 export const customizeState = $state({

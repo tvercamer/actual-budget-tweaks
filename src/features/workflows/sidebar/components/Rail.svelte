@@ -1,15 +1,7 @@
 <script lang="ts">
 	import { sidebarClosedAccounts } from "@features/appearance/sidebar-closed-accounts";
 	import { isOverlayOpen, leaveOverlay } from "@features/core/overlay-page";
-	import { graphView, openGraphView } from "@features/workflows/graph-view";
-	import {
-		enhancedSchedulesPage,
-		openEnhancedSchedules,
-	} from "@features/workflows/enhanced-schedules";
-	import { openInsurance, insurancePage } from "@features/workflows/insurance";
-	import { openPortfolio, portfolioPage } from "@features/workflows/portfolio";
-	import { openReimbursements, reimbursementsPage } from "@features/workflows/reimbursements";
-	import { openCalendar, spendingCalendar } from "@features/workflows/spending-calendar";
+	import { type SidebarPage, sidebarPages } from "@features/workflows/sidebar-pages/pages.svelte";
 	import type { AccountIconData } from "@lib/account-icons";
 	import { dispatch, navigate } from "@lib/actual/actual-api";
 	import { Page, matchesPage, pagePath } from "@lib/actual/pages";
@@ -17,19 +9,7 @@
 	import { initials, nameEmoji } from "@lib/format/initials";
 	import { lastShown, rememberShown } from "@lib/last-shown";
 	import { storedValue } from "@lib/stored.svelte";
-	import {
-		CalendarDays,
-		Folder,
-		HandCoins,
-		Network,
-		TrendingUp,
-		PanelLeftClose,
-		PanelLeftOpen,
-		Plus,
-		Search,
-		CalendarArrowDown,
-		Shield,
-	} from "@lucide/svelte";
+	import { Folder, PanelLeftClose, PanelLeftOpen, Plus, Search } from "@lucide/svelte";
 	import { portal } from "../actions/portal";
 	import { scrollFade } from "../actions/scroll-fade";
 	import { tooltip } from "../actions/tooltip.svelte";
@@ -51,14 +31,13 @@
 		watchCollapsedGroups,
 		watchGroupState,
 	} from "../lib/groups";
-	import { lockedItems, mainItems, optionalItems, trackSidebarMenu } from "../lib/menu.svelte";
 	import { isTweaksOpen, settingsItem, settingsMenu, tweaksItem } from "../lib/nav";
 	import { applyOrder, loadAccountOrder, watchAccountOrder } from "../lib/order";
 	import { route, trackRoute } from "../lib/route.svelte";
 	import { isMac } from "../lib/search";
 
 	$effect(() => trackRoute());
-	$effect(() => trackSidebarMenu());
+	const pages = sidebarPages();
 
 	function isActive(page: Page): boolean {
 		return Boolean(route()) && matchesPage(page);
@@ -68,15 +47,6 @@
 	function isAccountSelected(id: string): boolean {
 		return Boolean(route()) && location.pathname === `/accounts/${id}`;
 	}
-
-	const calendarFeature = storedValue<boolean>(() => spendingCalendar.context);
-	const graphFeature = storedValue<boolean>(() => graphView.context);
-	const calendarFeatureEnabled = $derived(calendarFeature.current);
-	const graphFeatureEnabled = $derived(graphFeature.current);
-	const portfolioFeature = storedValue<boolean>(() => portfolioPage.context);
-	const insuranceFeature = storedValue<boolean>(() => insurancePage.context);
-	const reimbursementsFeature = storedValue<boolean>(() => reimbursementsPage.context);
-	const enhancedSchedulesFeature = storedValue<boolean>(() => enhancedSchedulesPage.context);
 
 	function openTweaks() {
 		leaveOverlay(tweaksItem.path);
@@ -91,6 +61,14 @@
 			return;
 		}
 		navigate(pagePath(page));
+	}
+
+	function open(item: SidebarPage) {
+		if (item.open) {
+			item.open();
+		} else {
+			go(item.page);
+		}
 	}
 
 	const {
@@ -361,90 +339,18 @@
 	<Search strokeWidth={1.5} />
 </button>
 <div class="rail-nav">
-	{#each showAccounts ? mainItems() : lockedItems() as item (item.page)}
+	{#each pages.current as item (item.page)}
 		<button
 			type="button"
 			class="rail-icon"
 			class:active={isActive(item.page)}
-			onclick={() => go(item.page)}
+			onclick={() => open(item)}
 			aria-label={item.label}
 			use:tooltip={item.label}
 		>
 			<item.icon strokeWidth={1.5} />
 		</button>
 	{/each}
-	{#if calendarFeatureEnabled}
-		<button
-			type="button"
-			class="rail-icon"
-			class:active={isActive(Page.Calendar)}
-			onclick={() => openCalendar()}
-			aria-label="Calendar"
-			use:tooltip={"Calendar"}
-		>
-			<CalendarDays strokeWidth={1.5} />
-		</button>
-	{/if}
-	{#if graphFeatureEnabled}
-		<button
-			type="button"
-			class="rail-icon"
-			class:active={isActive(Page.Graph)}
-			onclick={openGraphView}
-			aria-label="Graph"
-			use:tooltip={"Graph"}
-		>
-			<Network strokeWidth={1.5} />
-		</button>
-	{/if}
-	{#if portfolioFeature.current}
-		<button
-			type="button"
-			class="rail-icon"
-			class:active={isActive(Page.Portfolio)}
-			onclick={openPortfolio}
-			aria-label="Portfolio"
-			use:tooltip={"Portfolio"}
-		>
-			<TrendingUp strokeWidth={1.5} />
-		</button>
-	{/if}
-	{#if insuranceFeature.current}
-		<button
-			type="button"
-			class="rail-icon"
-			class:active={isActive(Page.Insurance)}
-			onclick={openInsurance}
-			aria-label="Insurance"
-			use:tooltip={"Insurance"}
-		>
-			<Shield strokeWidth={1.5} />
-		</button>
-	{/if}
-	{#if enhancedSchedulesFeature.current}
-		<button
-			type="button"
-			class="rail-icon"
-			class:active={isActive(Page.EnhancedSchedules)}
-			onclick={openEnhancedSchedules}
-			aria-label="Enhanced Schedules"
-			use:tooltip={"Enhanced Schedules"}
-		>
-			<CalendarArrowDown strokeWidth={1.5} />
-		</button>
-	{/if}
-	{#if reimbursementsFeature.current}
-		<button
-			type="button"
-			class="rail-icon"
-			class:active={isActive(Page.Reimbursements)}
-			onclick={openReimbursements}
-			aria-label="Reimbursements"
-			use:tooltip={"Reimbursements"}
-		>
-			<HandCoins strokeWidth={1.5} />
-		</button>
-	{/if}
 	{#if showAccounts}
 		<button
 			type="button"
@@ -462,18 +368,16 @@
 {#if !showAccounts}
 	<div class="rail-divider"></div>
 	<div class="rail-nav">
-		{#each [...optionalItems(), settingsItem] as item (item.page)}
-			<button
-				type="button"
-				class="rail-icon"
-				class:active={isActive(item.page)}
-				onclick={() => go(item.page)}
-				aria-label={item.label}
-				use:tooltip={item.label}
-			>
-				<item.icon strokeWidth={1.5} />
-			</button>
-		{/each}
+		<button
+			type="button"
+			class="rail-icon"
+			class:active={isActive(settingsItem.page)}
+			onclick={() => go(settingsItem.page)}
+			aria-label={settingsItem.label}
+			use:tooltip={settingsItem.label}
+		>
+			<settingsItem.icon strokeWidth={1.5} />
+		</button>
 	</div>
 {/if}
 

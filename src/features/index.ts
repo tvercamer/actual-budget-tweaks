@@ -63,6 +63,7 @@ import { scheduledDateOrder } from "./workflows/scheduled-date-order";
 import { experimentalSidebar, experimentalSidebarLayout } from "./workflows/sidebar";
 import { customizeSidebarEntry } from "./workflows/sidebar/customize-entry";
 import { liveSidebarNotice } from "./workflows/sidebar/notice";
+import { sidebarPageOrder } from "./workflows/sidebar-pages";
 import { spendingCalendar } from "./workflows/spending-calendar";
 import { syncRecap } from "./workflows/sync-recap";
 import { graphView } from "./workflows/graph-view";
@@ -147,6 +148,8 @@ export const scriptSections: SettingsSection[] = [
 			},
 			{ label: "Amounts", items: [colorAmounts, privacyStyle] },
 			{ label: "Keyboard", items: [keyboardShortcuts] },
+			// Not under Sidebar, which folds away with the live sidebar off.
+			{ label: "Sidebar", items: [sidebarPageOrder] },
 		],
 	},
 	{

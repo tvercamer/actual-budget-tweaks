@@ -38,7 +38,8 @@ export function clearOverlayPage(): void {
 
 /** An overlay's address: the page under it plus this hash, so a reload brings it back. */
 export const overlayHash = (page: Page) => `#${page}`;
-const OVERLAY_PAGES: readonly Page[] = [
+/** ABT's own pages, in the order the sidebar has them until the user changes it. */
+export const OVERLAY_PAGES: readonly Page[] = [
 	Page.Calendar,
 	Page.Graph,
 	Page.Portfolio,

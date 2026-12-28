@@ -308,6 +308,18 @@
 				"group": "Keyboard",
 				"writes": null,
 				"experimental": false
+			},
+			{
+				"key": "sidebar-page-order",
+				"type": "custom",
+				"defaultValue": null,
+				"platform": "desktop",
+				"label": "Page order",
+				"description": "Drag the sidebar's pages into the order you want, or use the arrow keys. Settings stays last.",
+				"icon": null,
+				"group": "Sidebar",
+				"writes": null,
+				"experimental": false
 			}
 		]
 	},

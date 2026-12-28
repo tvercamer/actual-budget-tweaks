@@ -1,46 +1,12 @@
 <script lang="ts">
 	import { isOverlayOpen, leaveOverlay } from "@features/core/overlay-page";
-	import { graphView, openGraphView } from "@features/workflows/graph-view";
-	import {
-		enhancedSchedulesPage,
-		openEnhancedSchedules,
-	} from "@features/workflows/enhanced-schedules";
-	import { openInsurance, insurancePage } from "@features/workflows/insurance";
-	import { openPortfolio, portfolioPage } from "@features/workflows/portfolio";
-	import { openReimbursements, reimbursementsPage } from "@features/workflows/reimbursements";
-	import { openCalendar, spendingCalendar } from "@features/workflows/spending-calendar";
+	import { type SidebarPage, sidebarPages } from "@features/workflows/sidebar-pages/pages.svelte";
 	import { navigate } from "@lib/actual/actual-api";
 	import { Page, matchesPage, pagePath } from "@lib/actual/pages";
 	import { getValue, setValue } from "@lib/store";
-	import { storedValue } from "@lib/stored.svelte";
-	import {
-		CalendarArrowDown,
-		CalendarDays,
-		ChevronDown,
-		HandCoins,
-		Network,
-		Shield,
-		TrendingUp,
-	} from "@lucide/svelte";
-	import { mainItems, trackSidebarMenu } from "../lib/menu.svelte";
+	import { ChevronDown } from "@lucide/svelte";
 	import { isTweaksOpen, settingsItem, settingsMenu, tweaksItem } from "../lib/nav";
 	import { route, trackRoute } from "../lib/route.svelte";
-
-	const calendarFeature = storedValue<boolean>(() => spendingCalendar.context);
-	const graphFeature = storedValue<boolean>(() => graphView.context);
-	const calendarFeatureEnabled = $derived(calendarFeature.current);
-	const graphFeatureEnabled = $derived(graphFeature.current);
-	const portfolioFeature = storedValue<boolean>(() => portfolioPage.context);
-	const insuranceFeature = storedValue<boolean>(() => insurancePage.context);
-	const reimbursementsFeature = storedValue<boolean>(() => reimbursementsPage.context);
-	const enhancedSchedulesFeature = storedValue<boolean>(() => enhancedSchedulesPage.context);
-
-	// The spending calendar isn't a real Actual route — it's a DOM overlay this
-	// extension itself manages (see spending-calendar/index.ts) — so opening it
-	// goes through its own exported trigger rather than navigate()/__navigate.
-	function openSpendingCalendar() {
-		openCalendar();
-	}
 
 	// A navigation through the bridge happens in the main world, out of the overlay's sight, so
 	// this nav leaves an open ABT page itself; it closes once Actual has drawn the new page.
@@ -52,6 +18,14 @@
 			return;
 		}
 		navigate(pagePath(page));
+	}
+
+	function open(item: SidebarPage) {
+		if (item.open) {
+			item.open();
+		} else {
+			go(item.page);
+		}
 	}
 
 	const MORE_KEY = "experimental-sidebar-more-expanded";
@@ -67,7 +41,7 @@
 	}
 
 	$effect(() => trackRoute());
-	$effect(() => trackSidebarMenu());
+	const pages = sidebarPages();
 
 	// `route()` is read in this expression so each binding calling it tracks navigation.
 	function isActive(page: Page): boolean {
@@ -85,89 +59,17 @@
 </script>
 
 <nav class="nav">
-	{#each mainItems() as item (item.page)}
+	{#each pages.current as item (item.page)}
 		<button
 			type="button"
 			class="nav-link"
 			class:active={isActive(item.page)}
-			onclick={() => go(item.page)}
+			onclick={() => open(item)}
 		>
 			<span class="nav-icon"><item.icon strokeWidth={1.5} /></span>
 			<span class="nav-label">{item.label}</span>
 		</button>
 	{/each}
-
-	{#if calendarFeatureEnabled}
-		<button
-			type="button"
-			class="nav-link"
-			class:active={isActive(Page.Calendar)}
-			onclick={openSpendingCalendar}
-		>
-			<span class="nav-icon"><CalendarDays strokeWidth={1.5} /></span>
-			<span class="nav-label">Calendar</span>
-		</button>
-	{/if}
-
-	{#if graphFeatureEnabled}
-		<button
-			type="button"
-			class="nav-link"
-			class:active={isActive(Page.Graph)}
-			onclick={openGraphView}
-		>
-			<span class="nav-icon"><Network strokeWidth={1.5} /></span>
-			<span class="nav-label">Graph</span>
-		</button>
-	{/if}
-
-	{#if portfolioFeature.current}
-		<button
-			type="button"
-			class="nav-link"
-			class:active={isActive(Page.Portfolio)}
-			onclick={openPortfolio}
-		>
-			<span class="nav-icon"><TrendingUp strokeWidth={1.5} /></span>
-			<span class="nav-label">Portfolio</span>
-		</button>
-	{/if}
-
-	{#if insuranceFeature.current}
-		<button
-			type="button"
-			class="nav-link"
-			class:active={isActive(Page.Insurance)}
-			onclick={openInsurance}
-		>
-			<span class="nav-icon"><Shield strokeWidth={1.5} /></span>
-			<span class="nav-label">Insurance</span>
-		</button>
-	{/if}
-
-	{#if enhancedSchedulesFeature.current}
-		<button
-			type="button"
-			class="nav-link"
-			class:active={isActive(Page.EnhancedSchedules)}
-			onclick={openEnhancedSchedules}
-		>
-			<span class="nav-icon"><CalendarArrowDown strokeWidth={1.5} /></span>
-			<span class="nav-label">Enhanced Schedules</span>
-		</button>
-	{/if}
-
-	{#if reimbursementsFeature.current}
-		<button
-			type="button"
-			class="nav-link"
-			class:active={isActive(Page.Reimbursements)}
-			onclick={openReimbursements}
-		>
-			<span class="nav-icon"><HandCoins strokeWidth={1.5} /></span>
-			<span class="nav-label">Reimbursements</span>
-		</button>
-	{/if}
 
 	<button
 		type="button"

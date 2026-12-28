@@ -34,6 +34,8 @@ const SHOWN_BY_DEFAULT: readonly Page[] = [...LOCKED, Page.Schedules];
 interface MenuEntry {
 	item: NavItem;
 	hidden: boolean;
+	/** What Actual has saved, which can hide a page we always show. */
+	hiddenInActual: boolean;
 }
 
 /** Actual's `sidebar-menu-items` pref, read the way Actual reads it: unknown ids dropped, missing ones slotted in at their default place. */
@@ -44,7 +46,12 @@ function parseMenu(raw: string | null): MenuEntry[] {
 		for (const entry of Array.isArray(parsed) ? parsed : []) {
 			const item = ITEMS.find((i) => i.page === entry?.id);
 			if (item && !saved.some((s) => s.item === item)) {
-				saved.push({ item, hidden: entry.hidden === true && !LOCKED.includes(item.page) });
+				const hiddenInActual = entry.hidden === true;
+				saved.push({
+					item,
+					hidden: hiddenInActual && !LOCKED.includes(item.page),
+					hiddenInActual,
+				});
 			}
 		}
 	} catch {
@@ -55,13 +62,17 @@ function parseMenu(raw: string | null): MenuEntry[] {
 			return;
 		}
 		const at = saved.findIndex((s) => ITEMS.indexOf(s.item) > defaultIdx);
-		const entry = { item, hidden: !SHOWN_BY_DEFAULT.includes(item.page) };
+		const hidden = !SHOWN_BY_DEFAULT.includes(item.page);
+		const entry = { item, hidden, hiddenInActual: hidden };
 		saved.splice(at === -1 ? saved.length : at, 0, entry);
 	});
 	return saved;
 }
 
 let menu = $state(parseMenu(null));
+// What Actual last reported, and whether to wait with showing it.
+let reported: string | null = null;
+let held = false;
 let users = 0;
 let stop: (() => void) | null = null;
 
@@ -70,18 +81,34 @@ export function mainItems(): NavItem[] {
 	return menu.filter((e) => !e.hidden).map((e) => e.item);
 }
 
-/** The shown pages that can't be hidden, and the ones the user chose to show. */
-export function lockedItems(): NavItem[] {
-	return mainItems().filter((i) => LOCKED.includes(i.page));
+/** Every page of Actual's menu in the user's order, hidden ones included. */
+export function menuOrder(): Page[] {
+	return menu.map((e) => e.item.page);
 }
 
-export function optionalItems(): NavItem[] {
-	return mainItems().filter((i) => !LOCKED.includes(i.page));
+/** Puts the menu in the order these pages have, and returns it as Actual's pref. */
+export function reorderMenu(order: Page[]): string {
+	menu = menu.toSorted((a, b) => order.indexOf(a.item.page) - order.indexOf(b.item.page));
+	return JSON.stringify(menu.map((e) => ({ id: e.item.page, hidden: e.hiddenInActual })));
 }
 
 /** Pages the user moved under Settings. */
 export function settingsItems(): NavItem[] {
 	return menu.filter((e) => e.hidden).map((e) => e.item);
+}
+
+function showMenu(raw: string | null): void {
+	const next = parseMenu(raw);
+	menu = next;
+	setSidebarPages(next.filter((e) => !e.hidden).map((e) => e.item.page));
+}
+
+/** Leaves the menu as it's shown until released, then takes over what Actual has. */
+export function holdMenu(hold: boolean): void {
+	held = hold;
+	if (!hold) {
+		showMenu(reported);
+	}
 }
 
 /** Follows Actual's sidebar menu settings while a component that reads them is mounted. */
@@ -90,9 +117,10 @@ export function trackSidebarMenu(): () => void {
 	untrack(() => {
 		if (users++ === 0) {
 			stop = onSyncedPref("sidebar-menu-items", (raw) => {
-				const next = parseMenu(raw);
-				menu = next;
-				setSidebarPages(next.filter((e) => !e.hidden).map((e) => e.item.page));
+				reported = raw;
+				if (!held) {
+					showMenu(raw);
+				}
 			});
 		}
 	});

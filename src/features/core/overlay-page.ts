@@ -1,6 +1,7 @@
 import { sidepanel } from "@features/core/side-panel";
 import { SIDEBAR_ATTR } from "@features/core/side-panel/api";
-import { CONTENT_GRID, MOBILE_NAV, SCHEDULES_LINK } from "@lib/actual-dom";
+import { onPageOrder, pageOrder } from "@features/workflows/sidebar-pages/saved-order.svelte";
+import { CONTENT_GRID, MOBILE_NAV, SCHEDULES_LINK, SIDEBAR_NAV } from "@lib/actual-dom";
 import {
 	Page,
 	addressedOverlay,
@@ -375,6 +376,30 @@ function retarget(
 	});
 }
 
+/** Puts ABT's links in Actual's sidebar in the user's order; Actual's are in it already. */
+function arrangeNavLinks(): void {
+	const nav = document.querySelector(SIDEBAR_NAV);
+	if (!nav) {
+		return;
+	}
+	const rows = new Map([...nav.children].map((row) => [row.querySelector("a")?.pathname, row]));
+	let previous: Element | null = null;
+	for (const page of pageOrder()) {
+		const row = rows.get(`/${page}`);
+		if (!row) {
+			continue;
+		}
+		if (row.querySelector(`[${OVERLAY_LINK_ATTR}]`) && row.previousElementSibling !== previous) {
+			if (previous) {
+				previous.after(row);
+			} else {
+				nav.prepend(row);
+			}
+		}
+		previous = row;
+	}
+}
+
 /**
  * A link in Actual's own sidebar, and in its mobile menu, cloned from Schedules' so it matches.
  * Returns a cleanup. The live sidebar draws its own links instead.
@@ -419,6 +444,7 @@ export function addNativeNavLink(opts: {
 				wrapper.parentElement.insertBefore(clone, wrapper.nextSibling);
 			}
 		}
+		arrangeNavLinks();
 	};
 	// Actual's mobile menu is a grid of bare links, at its own icon size.
 	const injectMobile = () => {
@@ -442,10 +468,12 @@ export function addNativeNavLink(opts: {
 	// After the frame: Actual's sidebar settles its links in the same pass that adds them.
 	const unwatch = watchDom(() => requestAnimationFrame(inject));
 	const stopChange = onOverlayChange(inject);
+	const stopOrder = onPageOrder(inject);
 	return () => {
 		stopped = true;
 		unwatch();
 		stopChange();
+		stopOrder();
 		for (const el of document.querySelectorAll(`[${opts.attr}]`)) {
 			const parent = el.parentElement;
 			if (parent && !parent.querySelector(SCHEDULES_LINK)) {

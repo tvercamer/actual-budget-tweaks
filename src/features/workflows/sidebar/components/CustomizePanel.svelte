@@ -17,12 +17,14 @@
 	} from "@features/appearance/sidebar-shortcuts/store";
 	import type { Shortcut } from "@features/appearance/sidebar-shortcuts/types";
 	import { applySettingChange } from "@features/runtime";
+	import PageOrder from "@features/workflows/sidebar-pages/PageOrder.svelte";
 	import type { CheckboxSetting, Setting } from "@features/types";
 	import Switch from "@lib/components/Switch.svelte";
 	import { setValue } from "@lib/store";
 	import { storedValue } from "@lib/stored.svelte";
 	import {
 		Archive,
+		ArrowUpDown,
 		Calculator,
 		ChevronLeft,
 		FolderTree,
@@ -314,6 +316,12 @@
 						</div>
 					</div>
 
+					<button type="button" class="row link" onclick={() => go("pages")}>
+						<span class="tile"><ArrowUpDown size={14} /></span>
+						<span class="name">Page order</span>
+						<ChevronLeft size={14} class="chev" />
+					</button>
+
 					<div class="divider"></div>
 					<span class="abt-label heading">Show</span>
 					{@render toggles(SHOW)}
@@ -345,6 +353,14 @@
 						<span class="back__title">Account groups</span>
 					</button>
 					<GroupsEditor {budgetId} />
+				</div>
+			{:else if customizeState.pane === "pages"}
+				<div class="pane" use:measure use:focusFirst in:fly={slide(dir)} out:leave={-dir}>
+					<button type="button" class="back" onclick={() => go("main")}>
+						<ChevronLeft size={16} />
+						<span class="back__title">Page order</span>
+					</button>
+					<PageOrder />
 				</div>
 			{:else}
 				<div class="pane" use:measure use:focusFirst in:fly={slide(dir)} out:leave={-dir}>
