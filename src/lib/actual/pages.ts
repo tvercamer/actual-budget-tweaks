@@ -18,6 +18,7 @@ export enum Page {
 	Portfolio = "portfolio",
 	Insurance = "insurance",
 	Reimbursements = "reimbursements",
+	Loans = "loans",
 	EnhancedSchedules = "enhanced-schedules",
 }
 
@@ -48,9 +49,15 @@ export const OVERLAY_PAGES: readonly Page[] = [
 	Page.EnhancedSchedules,
 ];
 
+/** Drawn over Reports, and opened from there instead of from the sidebar. */
+const REPORT_PAGES: readonly Page[] = [Page.Loans];
+
+/** Reports counts as the page too while one of its reports is open. */
+const isUnder = (page: Page, open: Page) => page === Page.Reports && REPORT_PAGES.includes(open);
+
 /** The overlay the address names; on a reload it counts before it has mounted, so the page under it stays untouched. */
 export function addressedOverlay(): Page | undefined {
-	return OVERLAY_PAGES.find((page) => location.hash === overlayHash(page));
+	return [...OVERLAY_PAGES, ...REPORT_PAGES].find((page) => location.hash === overlayHash(page));
 }
 
 /** Pages Actual can put under /settings/ (actualbudget/actual#9110, #9193). */
@@ -71,11 +78,11 @@ export function setSidebarPages(pages: readonly Page[]): void {
 
 export function matchesPage(page: Page): boolean {
 	if (overlay?.el.isConnected && overlay.path === getCurrentPath()) {
-		return page === overlay.page;
+		return page === overlay.page || isUnder(page, overlay.page);
 	}
 	const addressed = addressedOverlay();
 	if (addressed) {
-		return page === addressed;
+		return page === addressed || isUnder(page, addressed);
 	}
 	const path = getCurrentPath();
 	// On /settings/payees, Payees is the page, not Settings.

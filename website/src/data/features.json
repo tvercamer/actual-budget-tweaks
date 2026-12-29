@@ -76,6 +76,18 @@
 				"experimental": false
 			},
 			{
+				"key": "loans",
+				"type": "checkbox",
+				"defaultValue": true,
+				"platform": "all",
+				"label": "Loans report",
+				"description": "Adds Loans to the reports' widget menu: what's left of the loans in your schedules, and what repaying early would change.",
+				"icon": "interest",
+				"group": null,
+				"writes": "Saves a loan's name, fee, rate, planned early repayments and imported table in the budget when you add or edit them. Your transactions and schedules are never changed.",
+				"experimental": false
+			},
+			{
 				"key": "graph-view",
 				"type": "checkbox",
 				"defaultValue": false,

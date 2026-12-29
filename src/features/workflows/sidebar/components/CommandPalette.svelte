@@ -28,6 +28,7 @@
 		openEnhancedSchedules,
 	} from "@features/workflows/enhanced-schedules";
 	import { openInsurance, insurancePage } from "@features/workflows/insurance";
+	import { loansReport, openLoans } from "@features/workflows/loans";
 	import { openPortfolio, portfolioPage } from "@features/workflows/portfolio";
 	import { openReimbursements, reimbursementsPage } from "@features/workflows/reimbursements";
 	import { themes } from "@lib/design";
@@ -379,6 +380,9 @@
 				: []),
 			...(enabled[reimbursementsPage.context.key]
 				? [{ label: "Reimbursements", icon: HandCoins, run: openReimbursements }]
+				: []),
+			...(enabled[loansReport.context.key]
+				? [{ label: "Loans", icon: Percent, run: openLoans }]
 				: []),
 			{ label: "Tweaks", icon: Wrench, run: () => navigate(TWEAKS_PATH) },
 		];
